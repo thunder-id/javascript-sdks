@@ -91,6 +91,33 @@ describe('requestManagementResource', () => {
     expect(json).not.toHaveBeenCalled();
   });
 
+  it('ignores the body a delete answers with unless the request expects one', async () => {
+    const fetcher: FetcherMock = createFetcher(okResponse({sessions: []}));
+
+    await expect(
+      requestManagementResource({baseUrl: 'https://localhost:8090', fetcher}, {...request, id: '1', method: 'DELETE'}),
+    ).resolves.toBeUndefined();
+    await expect(
+      requestManagementResource(
+        {baseUrl: 'https://localhost:8090', fetcher},
+        {...request, id: '1', method: 'DELETE', returnsBody: true},
+      ),
+    ).resolves.toEqual({sessions: []});
+  });
+
+  it('returns undefined for a 204 even when the request expects a body', async () => {
+    const json: Mock = vi.fn();
+    const fetcher: FetcherMock = createFetcher({...okResponse(undefined, 204), json} as Response);
+
+    await expect(
+      requestManagementResource(
+        {baseUrl: 'https://localhost:8090', fetcher},
+        {...request, method: 'DELETE', returnsBody: true},
+      ),
+    ).resolves.toBeUndefined();
+    expect(json).not.toHaveBeenCalled();
+  });
+
   it('uses the global fetch when no fetcher is given', async () => {
     const mockFetch: FetcherMock = createFetcher(okResponse([]));
     global.fetch = mockFetch as typeof fetch;

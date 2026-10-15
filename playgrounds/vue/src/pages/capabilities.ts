@@ -5,6 +5,7 @@ import {
   createHttpClientFetcher,
   EmbeddedFlowType,
   getUserTypes,
+  ManagedSessionListResponse,
   ManagedUserTypeListResponse,
   resolveResourceEndpoint,
   ResourceEndpointKey,
@@ -28,6 +29,7 @@ import {
   getGroup,
   getGroupMembers,
   getGroups,
+  getMeSessions,
   getRole,
   getRoleAssignments,
   getRoles,
@@ -553,6 +555,34 @@ export const CAPABILITIES: Capability[] = [
       // Switching is a sign-in, so it is left to the OrganizationUnitSwitcher story.
       return pass(
         `${plural(list.totalResults, 'unit')} accessible; current ${list.current || 'unknown'} (token: ${claimed})`,
+      );
+    },
+    section: 'User',
+  },
+  {
+    api: 'getMeSessions() · <ActiveSessions />',
+    id: 'active-sessions',
+    name: 'Active sessions',
+    run: async (context: CapabilityContext) => {
+      const gate: CapabilityResult | null = requireSignedIn(context);
+
+      if (gate) return gate;
+
+      const {sdk} = context;
+      const page: ManagedSessionListResponse = await track('getMeSessions', () =>
+        getMeSessions({
+          baseUrl: sdk.baseUrl,
+          instanceId: sdk.instanceId,
+          limit: 5,
+          url: resolveResourceEndpoint('usersMeSessions', {endpoints: sdk.endpoints}),
+        }),
+      );
+      const current: string = page.sessions.some((session) => session.isCurrent)
+        ? 'the current one among them'
+        : 'the current one not on this page';
+
+      return pass(
+        `${plural(page.totalResults, 'live session')}, ${current}. Revoke them in Components > ActiveSessions (live)`,
       );
     },
     section: 'User',

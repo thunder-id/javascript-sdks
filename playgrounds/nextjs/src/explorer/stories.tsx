@@ -45,6 +45,7 @@ import {ORGANIZATION_UNIT_ADMIN_STORIES} from './organizationUnitAdminStories';
 import {ORGANIZATION_UNIT_SWITCHER_STORY} from './organizationUnitStories';
 import {PERSONAL_AGENT_DETAILS_STORY, PERSONAL_AGENT_LIST_STORY} from './personalAgentStories';
 import {PROJECT_STORIES} from './projectStories';
+import {ACTIVE_SESSIONS_STORY} from './sessionStories';
 import {SHARING_STORIES} from './sharingStories';
 import type {Action, Args, ComponentDef, PropControl} from './types';
 import {getDisplayName} from '../lib/user';
@@ -615,6 +616,7 @@ export const COMPONENTS: ComponentDef[] = [
   ORGANIZATION_UNIT_SWITCHER_STORY,
   PERSONAL_AGENT_LIST_STORY,
   PERSONAL_AGENT_DETAILS_STORY,
+  ACTIVE_SESSIONS_STORY,
   ...ADMIN_COMPONENTS,
   ...PROJECT_STORIES,
   ...ORGANIZATION_UNIT_ADMIN_STORIES,

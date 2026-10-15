@@ -20,7 +20,7 @@ import suspendMeAgentAction from '../../../../server/actions/account/suspendMeAg
 import unsuspendMeAgentAction from '../../../../server/actions/account/unsuspendMeAgentAction';
 import updateMeAgentAction from '../../../../server/actions/account/updateMeAgentAction';
 import useThunderID from '../../../contexts/ThunderID/useThunderID';
-import loadMeAgentFromAction from '../../../loadMeAgentFromAction';
+import loadMeFromAction from '../../../loadMeFromAction';
 
 /**
  * Props for the PersonalAgentDetails component. Mirrors `@thunderid/react`'s `PersonalAgentDetailsProps`, so a
@@ -60,18 +60,17 @@ const PersonalAgentDetails: FC<PersonalAgentDetailsProps> = ({
 
   const agent: ResourceQueryResult<Agent> = useResourceQuery(
     [AgentQueryKeys.ME_AGENT, agentId],
-    () => loadMeAgentFromAction(getMeAgentAction(agentId)),
+    () => loadMeFromAction(getMeAgentAction(agentId)),
     {enabled: Boolean(agentId)},
   );
   const update: ResourceMutationResult<Agent, {id: string; payload: UpdateMeAgentRequest}> = useResourceMutation(
-    ({id, payload}: {id: string; payload: UpdateMeAgentRequest}) =>
-      loadMeAgentFromAction(updateMeAgentAction(id, payload)),
+    ({id, payload}: {id: string; payload: UpdateMeAgentRequest}) => loadMeFromAction(updateMeAgentAction(id, payload)),
     ({id}: {id: string}) => changed(id),
   );
   // The agent this component deleted, shown as gone from then on rather than as the last record read.
   const [deletedId, setDeletedId] = useState<string | null>(null);
   const deletion: ResourceMutationResult<void, string> = useResourceMutation(
-    (id: string) => loadMeAgentFromAction(deleteMeAgentAction(id)),
+    (id: string) => loadMeFromAction(deleteMeAgentAction(id)),
     (id: string) => changed(id),
     {
       onSuccess: (_: void, id: string): void => {
@@ -85,7 +84,7 @@ const PersonalAgentDetails: FC<PersonalAgentDetailsProps> = ({
   );
   const suspension: ResourceMutationResult<void, {action: 'suspend' | 'unsuspend'; id: string}> = useResourceMutation(
     ({action, id}: {action: 'suspend' | 'unsuspend'; id: string}) =>
-      loadMeAgentFromAction(action === 'suspend' ? suspendMeAgentAction(id) : unsuspendMeAgentAction(id)),
+      loadMeFromAction(action === 'suspend' ? suspendMeAgentAction(id) : unsuspendMeAgentAction(id)),
     ({id}: {id: string}) => changed(id),
   );
 

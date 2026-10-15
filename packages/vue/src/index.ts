@@ -174,6 +174,9 @@ export {default as Attribution} from './components/common/attribution/Attributio
 export {default as ChangeCredential} from './components/account/change-credential/ChangeCredential';
 export {default as BaseChangeCredential} from './components/account/change-credential/BaseChangeCredential';
 export type {ChangePasswordValues} from './components/account/change-credential/BaseChangeCredential';
+export {default as ActiveSessions} from './components/account/active-sessions/ActiveSessions';
+export {default as BaseActiveSessions} from './components/account/active-sessions/BaseActiveSessions';
+export type {BaseActiveSessionsRenderProps} from './components/account/active-sessions/BaseActiveSessions';
 export {default as OrganizationUnitSwitcher} from './components/account/organization-unit-switcher/OrganizationUnitSwitcher';
 export {default as BaseOrganizationUnitSwitcher} from './components/account/organization-unit-switcher/BaseOrganizationUnitSwitcher';
 export {default as PersonalAgentList} from './components/account/personal-agent-list/PersonalAgentList';
@@ -374,6 +377,12 @@ export {default as unsuspendMeAgent} from './api/account/unsuspendMeAgent';
 export type {UnsuspendMeAgentConfig} from './api/account/unsuspendMeAgent';
 export {default as suspendAllMeAgents} from './api/account/suspendAllMeAgents';
 export type {SuspendAllMeAgentsConfig} from './api/account/suspendAllMeAgents';
+export {default as getMeSessions} from './api/account/getMeSessions';
+export type {GetMeSessionsConfig} from './api/account/getMeSessions';
+export {default as revokeMeSession} from './api/account/revokeMeSession';
+export type {RevokeMeSessionConfig} from './api/account/revokeMeSession';
+export {default as revokeMeSessions} from './api/account/revokeMeSessions';
+export type {RevokeMeSessionsConfig} from './api/account/revokeMeSessions';
 export {
   OrganizationUnitSwitchErrorCodes,
   type AccessibleOrganizationUnit,

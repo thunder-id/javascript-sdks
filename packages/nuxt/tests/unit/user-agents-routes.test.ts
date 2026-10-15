@@ -16,7 +16,7 @@ import agentsSuspend from '../../src/runtime/server/routes/auth/user/agents/agen
 import {verifyAndRehydrateSession} from '../../src/runtime/server/utils/serverSession';
 
 const mockClientInstance = vi.hoisted(() => ({
-  getMeAgentRequestConfig: vi.fn<(...args: any[]) => Promise<any>>(),
+  getMeRequestConfig: vi.fn<(...args: any[]) => Promise<any>>(),
 }));
 
 const core = vi.hoisted(() => ({
@@ -73,7 +73,7 @@ describe('/api/auth/user/agents routes', () => {
     vi.mocked(verifyAndRehydrateSession).mockResolvedValue({sessionId: 'session-1'} as any);
     vi.mocked(getQuery).mockReturnValue({});
     vi.mocked(getRouterParam).mockReturnValue('a-1');
-    mockClientInstance.getMeAgentRequestConfig.mockResolvedValue(requestConfig);
+    mockClientInstance.getMeRequestConfig.mockResolvedValue(requestConfig);
   });
 
   it('rejects a missing session with 401 and sends nothing', async () => {
@@ -81,7 +81,7 @@ describe('/api/auth/user/agents routes', () => {
 
     await expect((agentsGet as any)({})).rejects.toMatchObject({statusCode: 401});
     await expect((agentSuspend as any)({})).rejects.toMatchObject({statusCode: 401});
-    expect(mockClientInstance.getMeAgentRequestConfig).not.toHaveBeenCalled();
+    expect(mockClientInstance.getMeRequestConfig).not.toHaveBeenCalled();
   });
 
   it("lists the personal agents with the server-held session's token and the paging", async () => {
@@ -89,7 +89,7 @@ describe('/api/auth/user/agents routes', () => {
     core.getMeAgents.mockResolvedValue({agents: [], totalResults: 0});
 
     await expect((agentsGet as any)({})).resolves.toEqual({agents: [], totalResults: 0});
-    expect(mockClientInstance.getMeAgentRequestConfig).toHaveBeenCalledWith('session-1');
+    expect(mockClientInstance.getMeRequestConfig).toHaveBeenCalledWith('session-1', 'usersMeAgents');
     expect(core.getMeAgents).toHaveBeenCalledWith({...requestConfig, kind: 'personal-assistant', limit: 5, offset: 10});
   });
 
@@ -131,7 +131,7 @@ describe('/api/auth/user/agents routes', () => {
     vi.mocked(getRouterParam).mockReturnValue('  ');
 
     await expect((handler as any)({})).rejects.toMatchObject({statusCode: 400});
-    expect(mockClientInstance.getMeAgentRequestConfig).not.toHaveBeenCalled();
+    expect(mockClientInstance.getMeRequestConfig).not.toHaveBeenCalled();
   });
 
   it('sends only the fields an owner may change', async () => {
@@ -159,7 +159,7 @@ describe('/api/auth/user/agents routes', () => {
     await expect((agentSuspend as any)({})).rejects.toMatchObject({
       data: {code: 'AGT-1003'},
       statusCode: 403,
-      statusMessage: 'The personal agent request failed.',
+      statusMessage: 'The request failed.',
     });
   });
 

@@ -18,6 +18,7 @@ import {
   hasPermission,
   resolveResourceEndpoint,
   type ApiFetcher,
+  type ManagedSessionListResponse,
 } from '@thunderid/browser';
 import type {GrantedPermissions, ManagementEndpoint, ManagementEndpointKey, ThunderIDContext} from '@thunderid/vue';
 import {describeError, track} from './events';
@@ -401,6 +402,23 @@ export const CAPABILITIES: Capability[] = [
       );
 
       return pass(`${getDisplayName(user)}, ${Object.keys(user).length} fields`);
+    },
+    section: 'Server routes',
+  },
+  {
+    api: 'GET /api/auth/user/sessions · <ActiveSessions />',
+    id: 'sessionsRoute',
+    name: 'Active sessions route',
+    run: async (context: CapabilityContext) => {
+      const gate: CapabilityResult | null = requireSignedIn(context);
+
+      if (gate) return gate;
+
+      const page: ManagedSessionListResponse = await track('GET /api/auth/user/sessions', () =>
+        $fetch<ManagedSessionListResponse>('/api/auth/user/sessions', {query: {limit: 5}}),
+      );
+
+      return pass(`${page.totalResults} live sessions. Revoke them in Components > ActiveSessions (live)`);
     },
     section: 'Server routes',
   },

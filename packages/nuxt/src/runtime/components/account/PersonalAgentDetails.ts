@@ -19,7 +19,7 @@ import {
 } from '@thunderid/vue';
 import {type Component, type PropType, type Ref, type SetupContext, type VNode, defineComponent, h, ref} from 'vue';
 import NuxtAPIRoutes from '../../constants/NuxtAPIRoutes';
-import loadMeAgentFromRoute from '../../utils/loadMeAgentFromRoute';
+import loadMeFromRoute from '../../utils/loadMeFromRoute';
 
 type PersonalAgentDetailsProps = Readonly<{
   agentId: string;
@@ -59,18 +59,18 @@ const PersonalAgentDetails: Component = defineComponent({
 
     const agent: ResourceQueryResult<Agent> = useResourceQuery(
       () => [AgentQueryKeys.ME_AGENT, props.agentId],
-      () => loadMeAgentFromRoute($fetch<Agent>(agentUrl(props.agentId))),
+      () => loadMeFromRoute($fetch<Agent>(agentUrl(props.agentId))),
       {enabled: () => Boolean(props.agentId)},
     );
     const update: ResourceMutationResult<Agent, {id: string; payload: UpdateMeAgentRequest}> = useResourceMutation(
       ({id, payload}: {id: string; payload: UpdateMeAgentRequest}) =>
-        loadMeAgentFromRoute($fetch<Agent>(agentUrl(id), {body: payload, method: 'PUT'})),
+        loadMeFromRoute($fetch<Agent>(agentUrl(id), {body: payload, method: 'PUT'})),
       ({id}: {id: string}) => changed(id),
     );
     // The agent this component deleted, shown as gone from then on rather than as the last record read.
     const deletedId: Ref<string | null> = ref(null);
     const deletion: ResourceMutationResult<unknown, string> = useResourceMutation(
-      (id: string) => loadMeAgentFromRoute($fetch(agentUrl(id), {method: 'DELETE'})),
+      (id: string) => loadMeFromRoute($fetch(agentUrl(id), {method: 'DELETE'})),
       (id: string) => changed(id),
       {
         onSuccess: (_: unknown, id: string): void => {
@@ -85,7 +85,7 @@ const PersonalAgentDetails: Component = defineComponent({
     const suspension: ResourceMutationResult<unknown, {action: 'suspend' | 'unsuspend'; id: string}> =
       useResourceMutation(
         ({action, id}: {action: 'suspend' | 'unsuspend'; id: string}) =>
-          loadMeAgentFromRoute($fetch(`${agentUrl(id)}/${action}`, {method: 'POST'})),
+          loadMeFromRoute($fetch(`${agentUrl(id)}/${action}`, {method: 'POST'})),
         ({id}: {id: string}) => changed(id),
       );
 

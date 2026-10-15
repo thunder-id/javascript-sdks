@@ -4,17 +4,7 @@
 import {type AgentListResponse, PERSONAL_AGENT_KIND, getMeAgents} from '@thunderid/node';
 import {createError, defineEventHandler, getQuery} from 'h3';
 import type {H3Event} from 'h3';
-import handleMeAgentRequest from '../../../../utils/meAgentRoute';
-
-const toCount = (value: unknown): number | undefined => {
-  if (value === undefined || value === null || value === '') {
-    return undefined;
-  }
-
-  const parsed = Number(value);
-
-  return Number.isInteger(parsed) && parsed >= 0 ? parsed : Number.NaN;
-};
+import handleMeRequest, {toCount} from '../../../../utils/meRoute';
 
 /**
  * GET /api/auth/user/agents
@@ -32,5 +22,7 @@ export default defineEventHandler(async (event: H3Event): Promise<AgentListRespo
     throw createError({statusCode: 400, statusMessage: 'Invalid query.'});
   }
 
-  return handleMeAgentRequest(event, (config) => getMeAgents({...config, kind: PERSONAL_AGENT_KIND, limit, offset}));
+  return handleMeRequest(event, 'usersMeAgents', (config) =>
+    getMeAgents({...config, kind: PERSONAL_AGENT_KIND, limit, offset}),
+  );
 });

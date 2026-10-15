@@ -19,7 +19,7 @@ import {
 } from '@thunderid/vue';
 import {type Component, type PropType, type Ref, type SetupContext, type VNode, defineComponent, h, ref} from 'vue';
 import NuxtAPIRoutes from '../../constants/NuxtAPIRoutes';
-import loadMeAgentFromRoute from '../../utils/loadMeAgentFromRoute';
+import loadMeFromRoute from '../../utils/loadMeFromRoute';
 
 type PersonalAgentListProps = Readonly<{
   className: string;
@@ -62,15 +62,13 @@ const PersonalAgentList: Component = defineComponent({
     const list: ResourceQueryResult<AgentListResponse> = useResourceQuery(
       () => [AgentQueryKeys.ME_AGENTS, {limit: props.limit, offset: offset.value}],
       () =>
-        loadMeAgentFromRoute(
+        loadMeFromRoute(
           $fetch<AgentListResponse>(NuxtAPIRoutes.USER_AGENTS, {query: {limit: props.limit, offset: offset.value}}),
         ),
     );
     const suspendAll: ResourceMutationResult<SuspendAllMeAgentsResponse, void> = useResourceMutation(
       () =>
-        loadMeAgentFromRoute(
-          $fetch<SuspendAllMeAgentsResponse>(`${NuxtAPIRoutes.USER_AGENTS}/suspend`, {method: 'POST'}),
-        ),
+        loadMeFromRoute($fetch<SuspendAllMeAgentsResponse>(`${NuxtAPIRoutes.USER_AGENTS}/suspend`, {method: 'POST'})),
       () => [[AgentQueryKeys.ME_AGENT], [AgentQueryKeys.ME_AGENTS]],
       {
         onSuccess: (result: SuspendAllMeAgentsResponse) => {

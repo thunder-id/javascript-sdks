@@ -4,7 +4,7 @@
 import {type Agent, getMeAgent} from '@thunderid/node';
 import {defineEventHandler} from 'h3';
 import type {H3Event} from 'h3';
-import handleMeAgentRequest, {requireAgentId} from '../../../../utils/meAgentRoute';
+import handleMeRequest, {requireRouteId} from '../../../../utils/meRoute';
 
 /**
  * GET /api/auth/user/agents/:id
@@ -12,7 +12,7 @@ import handleMeAgentRequest, {requireAgentId} from '../../../../utils/meAgentRou
  * Reads one of the signed-in user's agents. The server answers only for an agent the user owns.
  */
 export default defineEventHandler(async (event: H3Event): Promise<Agent> => {
-  const agentId: string = requireAgentId(event);
+  const agentId: string = requireRouteId(event);
 
-  return handleMeAgentRequest(event, (config) => getMeAgent({...config, agentId}));
+  return handleMeRequest(event, 'usersMeAgents', (config) => getMeAgent({...config, agentId}));
 });

@@ -3,7 +3,7 @@
 
 'use server';
 
-import type {AccessibleOrganizationUnitList} from '@thunderid/browser';
+import type {AccessibleOrganizationUnitList, ManagedSessionListResponse} from '@thunderid/browser';
 import {thunderid} from '@thunderid/nextjs/server';
 import {ConfigSummary, getConfigSummary} from '../lib/serverConfig';
 import {loadServerSession, ServerSession} from '../lib/serverSession';
@@ -48,3 +48,27 @@ export const readServerSession = async (): Promise<ServerSession> => loadServerS
  */
 export const readOrganizationUnits = async (): Promise<AccessibleOrganizationUnitList> =>
   (await thunderid()).getAccessibleOrganizationUnits({limit: 5});
+
+/**
+ * Lists a page of the signed-in user's sessions from `/users/me/sessions` with the server-held access token, the
+ * request `<ActiveSessions />` makes through its own server action, so the token stays on the server.
+ */
+export const readSessions = async (): Promise<ManagedSessionListResponse> => {
+  const client = await thunderid();
+  const sessionId: string | undefined = await client.getSessionId();
+
+  if (!sessionId) {
+    throw new Error('Not signed in');
+  }
+
+  const response: Response = await fetch(`${getConfigSummary().baseUrl}/users/me/sessions?limit=5`, {
+    cache: 'no-store',
+    headers: {Accept: 'application/json', Authorization: `Bearer ${await client.getAccessToken(sessionId)}`},
+  });
+
+  if (!response.ok) {
+    throw new Error(`HTTP ${response.status}`);
+  }
+
+  return (await response.json()) as ManagedSessionListResponse;
+};

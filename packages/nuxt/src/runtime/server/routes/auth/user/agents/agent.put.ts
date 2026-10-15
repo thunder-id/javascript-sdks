@@ -4,7 +4,7 @@
 import {type Agent, type UpdateMeAgentRequest, parseUpdateMeAgentRequest, updateMeAgent} from '@thunderid/node';
 import {createError, defineEventHandler, readBody} from 'h3';
 import type {H3Event} from 'h3';
-import handleMeAgentRequest, {requireAgentId} from '../../../../utils/meAgentRoute';
+import handleMeRequest, {requireRouteId} from '../../../../utils/meRoute';
 
 /**
  * PUT /api/auth/user/agents/:id
@@ -13,7 +13,7 @@ import handleMeAgentRequest, {requireAgentId} from '../../../../utils/meAgentRou
  * `grantTypes` and `redirectUris` are taken from the body; `400` means a body of the wrong shape.
  */
 export default defineEventHandler(async (event: H3Event): Promise<Agent> => {
-  const agentId: string = requireAgentId(event);
+  const agentId: string = requireRouteId(event);
   let payload: UpdateMeAgentRequest | undefined;
 
   try {
@@ -28,5 +28,5 @@ export default defineEventHandler(async (event: H3Event): Promise<Agent> => {
 
   const update: UpdateMeAgentRequest = payload;
 
-  return handleMeAgentRequest(event, (config) => updateMeAgent({...config, agentId, payload: update}));
+  return handleMeRequest(event, 'usersMeAgents', (config) => updateMeAgent({...config, agentId, payload: update}));
 });

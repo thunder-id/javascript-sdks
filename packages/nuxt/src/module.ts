@@ -220,6 +220,21 @@ export default defineNuxtModule<ThunderIDNuxtConfig>({
         route: NuxtAPIRoutes.USER_CREDENTIALS,
       },
       {
+        handler: resolve('./runtime/server/routes/auth/user/sessions/sessions.get'),
+        method: 'get' as const,
+        route: NuxtAPIRoutes.USER_SESSIONS,
+      },
+      {
+        handler: resolve('./runtime/server/routes/auth/user/sessions/sessions.delete'),
+        method: 'delete' as const,
+        route: NuxtAPIRoutes.USER_SESSIONS,
+      },
+      {
+        handler: resolve('./runtime/server/routes/auth/user/sessions/session.delete'),
+        method: 'delete' as const,
+        route: `${NuxtAPIRoutes.USER_SESSIONS}/:id`,
+      },
+      {
         handler: resolve('./runtime/server/routes/auth/user/self-flow.post'),
         method: 'post' as const,
         route: NuxtAPIRoutes.USER_SELF_FLOW,
@@ -364,6 +379,8 @@ export default defineNuxtModule<ThunderIDNuxtConfig>({
       name: 'PersonalAgentDetails',
     });
     addComponent({export: 'BasePersonalAgentDetails', filePath: '@thunderid/vue', name: 'BasePersonalAgentDetails'});
+    addComponent({filePath: resolve('./runtime/components/account/ActiveSessions'), name: 'ActiveSessions'});
+    addComponent({export: 'BaseActiveSessions', filePath: '@thunderid/vue', name: 'BaseActiveSessions'});
 
     // ── Management pickers ──────────────────────────────────────────────────
     // Opt-in: each picker's route lists a management resource with the signed-in user's session, so the route and its
