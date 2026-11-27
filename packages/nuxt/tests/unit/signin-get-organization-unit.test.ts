@@ -13,7 +13,7 @@ const mockClientInstance = vi.hoisted(() => ({
   signIn: vi.fn<(...args: any[]) => Promise<any>>(),
 }));
 
-vi.mock('@thunderid/node', async (importOriginal: () => Promise<object>) => ({
+vi.mock('@thunderid/node', async (importOriginal: () => Promise<Record<string, unknown>>) => ({
   ...(await importOriginal()),
   generateSessionId: () => 'session-new',
 }));
@@ -86,5 +86,21 @@ describe('GET /api/auth/signin organization unit', () => {
 
       expect(createTempSessionToken).toHaveBeenLastCalledWith('session-new', 'test-secret', kept);
     }
+  });
+
+  it('passes on only max_age and prompt=login to ask for a recent sign-in', async () => {
+    vi.mocked(getQuery).mockReturnValue({
+      max_age: '180',
+      prompt: 'login',
+      redirect_uri: 'https://other.example',
+      scope: 'x',
+    });
+
+    await (signInHandler as any)({});
+
+    expect(mockClientInstance.signIn).toHaveBeenCalledWith(expect.any(Function), 'session-new', undefined, undefined, {
+      max_age: '180',
+      prompt: 'login',
+    });
   });
 });

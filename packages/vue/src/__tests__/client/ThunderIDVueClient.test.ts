@@ -93,6 +93,17 @@ describe('ThunderIDVueClient embedded SSO session handles', () => {
     expect(await keptSessions()).toEqual([{flowIdentifier: 'f1', sessionHandle: 'h1'}]);
   });
 
+  it('marks the session from a completed sign-in as an embedded one, so it signs in again with the flow', async () => {
+    const assertion = `e30.${btoa(JSON.stringify({exp: 2000003600, iat: 2000000000, sub: 'u1'})).replace(/=+$/, '')}.sig`;
+    vi.stubGlobal('fetch', vi.fn().mockResolvedValue(flowResponse({assertion, flowStatus: 'COMPLETE'})));
+
+    expect(await client.getReauthenticationMethod()).toBe('popup');
+    await client.signIn({executionId: 'e1', inputs: {}} as any);
+
+    expect(await client.getAccessToken()).toBe(assertion);
+    expect(await client.getReauthenticationMethod()).toBe('flow');
+  });
+
   it('drops the session a flow step ended', async () => {
     await (client as any).storeFlowSessions({sessionData: [{flowIdentifier: 'f1', sessionHandle: 'h1'}]});
     vi.stubGlobal(

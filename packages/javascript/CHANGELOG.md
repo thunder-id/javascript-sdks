@@ -1,9 +1,12 @@
 ## 1.29.0
 
 ### ✨ Improvements
-* Name production session cookies with the __Host-Http- prefix by @brionmario in https://github.com/thunder-id/javascript-sdks/pull/197
 
-**Full Changelog**: https://github.com/thunder-id/javascript-sdks/compare/sdk/javascript/v1.28.0...sdk/javascript/v1.29.0
+- Name production session cookies with the \_\_Host-Http- prefix by @brionmario in
+  https://github.com/thunder-id/javascript-sdks/pull/197
+
+**Full Changelog**:
+https://github.com/thunder-id/javascript-sdks/compare/sdk/javascript/v1.28.0...sdk/javascript/v1.29.0
 
 ## 1.28.0
 
