@@ -54,13 +54,20 @@ class ThunderIDExpressClient<T extends ExpressClientConfig = ExpressClientConfig
     const configuredName: string | undefined = this._expressConfig?.sessionCookie?.name;
     const name: string = NodeCookieConfig.resolveSessionCookieName(this._expressConfig?.vendor, configuredName);
 
-    // A name the app chose is kept as it is; the default gets `__Host-` when the cookie is Secure.
-    return configuredName ? name : NodeCookieConfig.withHostPrefix(name, this.getSessionCookieOptions().secure);
+    if (configuredName) {
+      // A name the app chose is kept as it is.
+      return name;
+    }
+
+    // The default gets `__Host-Http-` when the cookie is Secure, or only `__Host-` when the app turned off HttpOnly.
+    const {httpOnly, secure} = this.getSessionCookieOptions();
+
+    return NodeCookieConfig.withHostPrefix(name, secure, httpOnly !== false);
   }
 
   /**
    * The attributes the session cookie is set with. `Secure` defaults to on in production, and the
-   * cookie is always on `Path=/` with no `Domain`, so it can carry the `__Host-` prefix.
+   * cookie is always on `Path=/` with no `Domain`, so it can carry the `__Host-Http-` prefix.
    */
   public getSessionCookieOptions(): express.CookieOptions & {maxAge: number; secure: boolean} {
     const sc = this._expressConfig?.sessionCookie;
@@ -108,7 +115,7 @@ class ThunderIDExpressClient<T extends ExpressClientConfig = ExpressClientConfig
   }
 
   /**
-   * The name of the cookie that carries a sign-in in progress: `thunderid-session-state`, with `__Host-` when
+   * The name of the cookie that carries a sign-in in progress: `thunderid-session-state`, with `__Host-Http-` when
    * `Secure`. It holds the session ID the authorization request's `state` and PKCE verifier are stored under.
    */
   public getSessionStateCookieName(): string {

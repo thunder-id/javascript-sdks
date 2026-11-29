@@ -59,7 +59,7 @@ class SessionManager {
   }
 
   /**
-   * Whether the session cookies are `Secure`, and so carry the `__Host-` prefix.
+   * Whether the session cookies are `Secure`, and so carry the `__Host-Http-` prefix.
    */
   private static isSecure(): boolean {
     return process.env['NODE_ENV'] === 'production';

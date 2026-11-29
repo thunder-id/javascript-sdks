@@ -20,7 +20,7 @@ function getSecret(sessionSecret?: string): string {
 }
 
 /**
- * Whether the session cookies are `Secure`, and so carry the `__Host-` prefix.
+ * Whether the session cookies are `Secure`, and so carry the `__Host-Http-` prefix.
  */
 function isSecure(): boolean {
   return process.env.NODE_ENV === 'production';

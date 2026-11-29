@@ -6,7 +6,7 @@ import {getVendorPrefix} from '@thunderid/javascript';
 class CookieConfig {
   /**
    * Builds the session cookie name for a given vendor namespace: `thunderid-session` by default. A `Secure`
-   * cookie also takes the `__Host-` prefix through `withHostPrefix`, giving `__Host-thunderid-session`.
+   * cookie also takes the `__Host-Http-` prefix through `withHostPrefix`, giving `__Host-Http-thunderid-session`.
    * @param vendor - Vendor/brand namespace. Defaults to `VendorConstants.VENDOR_PREFIX` ('thunderid').
    */
   static getSessionCookieName(vendor?: string): string {
@@ -40,19 +40,32 @@ class CookieConfig {
   }
 
   /**
-   * Adds the `__Host-` prefix to a cookie name when the cookie is `Secure`. A browser then refuses the cookie
-   * unless it is `Secure`, has `Path=/` and has no `Domain`, so a subdomain cannot set or overwrite it.
-   * Without `Secure`, as on plain-HTTP development servers, the prefix would make the browser drop the cookie,
-   * so the name is left as it is.
+   * Adds the `__Host-Http-` prefix to a cookie name when the cookie is `Secure`, as RFC 10017 §6.1.3.2 recommends.
+   * The `__Host-` part makes a browser refuse the cookie unless it is `Secure`, has `Path=/` and has no `Domain`, so
+   * a subdomain cannot set or overwrite it. The `Http-` part makes a browser that supports it refuse the cookie
+   * unless it is `HttpOnly` and comes from a `Set-Cookie` header, so page script cannot set it either. A browser
+   * that does not know `Http-` still applies the `__Host-` rules. A cookie that is not `HttpOnly` gets only
+   * `__Host-`, since a browser would refuse it under `__Host-Http-`. Without `Secure`, as on plain-HTTP development
+   * servers, any prefix would make the browser drop the cookie, so the name is left as it is.
    *
    * @param name - The cookie name.
    * @param secure - Whether the cookie is set with `Secure`.
+   * @param httpOnly - Whether the cookie is set with `HttpOnly`. Defaults to `true`.
    */
-  static withHostPrefix(name: string, secure: boolean): string {
-    return secure && !name.startsWith(CookieConfig.HOST_PREFIX) ? `${CookieConfig.HOST_PREFIX}${name}` : name;
+  static withHostPrefix(name: string, secure: boolean, httpOnly = true): string {
+    // A name that already carries a `__Host-` prefix, with or without `Http-`, is left as it is.
+    if (!secure || name.startsWith(CookieConfig.HOST_ONLY_PREFIX)) {
+      return name;
+    }
+
+    return `${httpOnly ? CookieConfig.HOST_PREFIX : CookieConfig.HOST_ONLY_PREFIX}${name}`;
   }
 
-  static readonly HOST_PREFIX: string = '__Host-';
+  /** The prefix of a `Secure`, `HttpOnly` cookie, as RFC 10017 recommends. */
+  static readonly HOST_PREFIX: string = '__Host-Http-';
+
+  /** The prefix of a `Secure` cookie that is not `HttpOnly`, which `__Host-Http-` would not allow. */
+  static readonly HOST_ONLY_PREFIX: string = '__Host-';
 
   static readonly DEFAULT_MAX_AGE: number = 3600;
 

@@ -138,10 +138,16 @@ describe('SessionCookie', () => {
 });
 
 describe('CookieConfig.withHostPrefix', () => {
-  it('adds __Host- only to a Secure cookie, and only once', () => {
-    expect(CookieConfig.withHostPrefix('thunderid-session', true)).toBe('__Host-thunderid-session');
+  it('adds __Host-Http- only to a Secure cookie, and only once', () => {
+    expect(CookieConfig.withHostPrefix('thunderid-session', true)).toBe('__Host-Http-thunderid-session');
     expect(CookieConfig.withHostPrefix('thunderid-session', false)).toBe('thunderid-session');
     expect(CookieConfig.withHostPrefix('__Host-session', true)).toBe('__Host-session');
+    expect(CookieConfig.withHostPrefix('__Host-Http-session', true)).toBe('__Host-Http-session');
+  });
+
+  it('uses only __Host- for a cookie that is not HttpOnly, which __Host-Http- does not allow', () => {
+    expect(CookieConfig.withHostPrefix('thunderid-session', true, false)).toBe('__Host-thunderid-session');
+    expect(CookieConfig.withHostPrefix('thunderid-session', false, false)).toBe('thunderid-session');
   });
 });
 
