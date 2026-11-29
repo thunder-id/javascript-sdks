@@ -16,6 +16,7 @@ import {
   isFlowMetaUnavailableError,
   resolveResourceEndpoint,
 } from '@thunderid/node';
+import type {Storage, StorageConfig} from '@thunderid/node';
 import {ThunderIDProviderProps} from '@thunderid/react';
 import {FC, PropsWithChildren, ReactElement} from 'react';
 import getUserAction from './actions/account/getUserAction';
@@ -41,7 +42,7 @@ import {SessionTokenPayload} from '../utils/SessionManager';
 /**
  * Props interface of {@link ThunderIDServerProvider}
  */
-export type ThunderIDServerProviderProps = Partial<ThunderIDProviderProps> & {
+export type ThunderIDServerProviderProps = Partial<Omit<ThunderIDProviderProps, 'storage'>> & {
   clientSecret?: string;
   /**
    * Session cookie lifetime in seconds. Determines how long the session cookie
@@ -57,6 +58,15 @@ export type ThunderIDServerProviderProps = Partial<ThunderIDProviderProps> & {
    * <ThunderIDServerProvider sessionCookieExpiryTime={28800} ... />
    */
   sessionCookieExpiryTime?: number;
+  /**
+   * Where sessions are kept, such as Redis through `createRedisStorage()`. The session cookie then carries only a
+   * sealed reference to the session. Pass the same storage to `thunderIDProxy()`. It stays on the server: it is
+   * not handed to client components. One `Storage`, or a storage for each kind of data.
+   *
+   * @example
+   * <ThunderIDServerProvider storage={createRedisStorage(redis)} ... />
+   */
+  storage?: Storage | StorageConfig;
 };
 
 /**

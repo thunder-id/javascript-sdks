@@ -1,6 +1,7 @@
 // Copyright 2025 The ThunderID Authors
 // SPDX-License-Identifier: Apache-2.0
 
+import type {ServerSessionOptions} from '@thunderid/node';
 import {NextRequest} from 'next/server';
 import {getChunkedCookie} from './chunkedCookie';
 import SessionManager, {SessionTokenPayload} from './SessionManager';
@@ -33,14 +34,17 @@ export const hasValidSession = async (request: NextRequest): Promise<boolean> =>
  * @param request - The Next.js request object
  * @returns The session payload if valid, undefined otherwise
  */
-export const getSessionFromRequest = async (request: NextRequest): Promise<SessionTokenPayload | undefined> => {
+export const getSessionFromRequest = async (
+  request: NextRequest,
+  serverOptions?: ServerSessionOptions,
+): Promise<SessionTokenPayload | undefined> => {
   try {
     const sessionToken: string | undefined = getChunkedCookie(request.cookies, SessionManager.getSessionCookieName());
     if (!sessionToken) {
       return undefined;
     }
 
-    return await SessionManager.verifySessionToken(sessionToken);
+    return await SessionManager.verifySessionToken(sessionToken, serverOptions);
   } catch {
     return undefined;
   }

@@ -4,6 +4,7 @@
 import type {H3Event} from 'h3';
 import {createError} from 'h3';
 import {isSessionLoggedOut} from './loggedOutSessions';
+import {getServerSessionOptions} from './serverStorage';
 import {verifySessionToken, getSessionCookieName} from './session';
 import {getChunkedCookie} from './chunkedCookie';
 import type {ThunderIDSessionPayload} from '../../types';
@@ -100,6 +101,11 @@ export async function verifyAndRehydrateSession(
     }
   } catch {
     return null;
+  }
+
+  // With a storage, the client reads the same session record the cookie refers to, so there is nothing to copy.
+  if (getServerSessionOptions().storage) {
+    return session;
   }
 
   try {

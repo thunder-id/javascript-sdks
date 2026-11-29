@@ -31,6 +31,15 @@ const getSessionIdForSignOut = async (): Promise<string | undefined> => {
 };
 
 /**
+ * Reads the session id from the cookie alone, without the storage or the logout records.
+ */
+const getCookieSessionId = async (): Promise<string | undefined> => {
+  const token: string | undefined = getChunkedCookie(await cookies(), SessionManager.getSessionCookieName());
+
+  return token ? SessionManager.peekSessionId(token) : undefined;
+};
+
+/**
  * Server action for signing out a user.
  * Clears both JWT and legacy session cookies.
  *
@@ -50,9 +59,35 @@ const signOutAction = async (): Promise<{data?: {signOutUrl?: string}; error?: u
     );
   };
 
+  let sessionId: string | undefined;
+  // The session to remove from storage. When the session cannot be read, for example because the storage is down,
+  // it is still known from the cookie, so its removal is attempted and a failure is reported, not hidden.
+  let storedSessionId: string | undefined;
+
+  // With a storage, the session is also removed from it, so a copy of the cookie stops working. When that fails,
+  // the cookies are kept, so the session is not left valid in storage with no way to sign it out again.
+  const endStoredSession = async (): Promise<boolean> => {
+    if (!storedSessionId) {
+      return true;
+    }
+
+    try {
+      await SessionManager.endSession(storedSessionId);
+
+      return true;
+    } catch (error) {
+      logger.error('[signOutAction] Could not remove the session from storage:', error);
+
+      return false;
+    }
+  };
+
+  const SESSION_NOT_ENDED = 'The session could not be ended. Try signing out again.';
+
   try {
     const client = getClient();
-    const sessionId: string | undefined = await getSessionIdForSignOut();
+    sessionId = await getSessionIdForSignOut();
+    storedSessionId = sessionId ?? (await getCookieSessionId());
 
     let signOutUrl = '/';
 
@@ -62,11 +97,19 @@ const signOutAction = async (): Promise<{data?: {signOutUrl?: string}; error?: u
       signOutUrl = await client.signOut({}, sessionId);
     }
 
+    if (!(await endStoredSession())) {
+      return {error: SESSION_NOT_ENDED, success: false};
+    }
+
     await clearSessionCookies();
 
     return {data: {signOutUrl}, success: true};
   } catch (error) {
     logger.error('[signOutAction] Error during sign out from the server action:', error);
+
+    if (!(await endStoredSession())) {
+      return {error: SESSION_NOT_ENDED, success: false};
+    }
 
     logger.debug('[signOutAction] Clearing session cookies due to error as a fallback.');
 

@@ -1,7 +1,7 @@
 // Copyright 2025 The ThunderID Authors
 // SPDX-License-Identifier: Apache-2.0
 
-import type {TokenResponse, SessionCookieConfig} from '@thunderid/node';
+import type {ServerSessionOptions, TokenResponse, SessionCookieConfig} from '@thunderid/node';
 import SessionManager, {SessionTokenPayload} from './SessionManager';
 
 /**
@@ -11,6 +11,8 @@ export interface HandleRefreshTokenConfig {
   baseUrl: string;
   clientId: string;
   clientSecret: string;
+  /** Where the request's session is kept: read once per request, so a concurrent registration cannot change it. */
+  serverOptions?: ServerSessionOptions;
   sessionCookie?: SessionCookieConfig;
 }
 
@@ -106,6 +108,9 @@ const handleRefreshToken = async (
     organizationId,
     // A refreshed session is still the same sign-in, so it keeps what a logout matches it by.
     {idToken: (tokenData['id_token'] as string | undefined) ?? storedIdToken, sid, signedInAt: signedInAt ?? iat},
+    resolvedSessionCookieExpiry,
+    // A refresh updates the session; it must not bring back one that sign-out ended while it was in flight.
+    {existing: true, serverOptions: config.serverOptions},
   );
 
   return {

@@ -51,6 +51,7 @@ describe('setSessionCookie', () => {
       'unit-rt',
       'ou-globex',
       {idToken: 'unit-id', sid: 'sid-2'},
+      3600,
     ]);
     expect(setChunkedCookie).toHaveBeenCalledWith(cookieStore, 'session', 'session-jwt', {httpOnly: true});
   });

@@ -52,6 +52,7 @@ import getOAuthErrorMessage from './utils/getOAuthErrorMessage';
 import logger from './utils/logger';
 import processOpenIDScopes from './utils/processOpenIDScopes';
 import resolveOrganizationUnitEndpoint from './utils/resolveOrganizationUnitEndpoint';
+import {getStorageScope} from './utils/storageKeys';
 
 const WELL_KNOWN_PATH = '/.well-known/openid-configuration';
 
@@ -166,7 +167,7 @@ class ThunderIDJavaScriptClient<T = Config> implements ThunderIDClient<T> {
       this.instanceIdValue = instanceId;
     }
 
-    const storageKey = clientId ? `instance_${this.instanceIdValue}-${clientId}` : `instance_${this.instanceIdValue}`;
+    const storageKey: string = getStorageScope(this.instanceIdValue, clientId, (fullConfig as any).applicationId);
     const vendor = (fullConfig as any).vendor ?? VendorConstants.VENDOR_PREFIX;
 
     this.storageManager = new StorageManager<T>(storageKey, store, vendor);
@@ -813,7 +814,7 @@ class ThunderIDJavaScriptClient<T = Config> implements ThunderIDClient<T> {
       if (configData.enablePKCE) {
         codeVerifier = this.cryptoHelper?.getCodeVerifier();
         codeChallenge = await this.cryptoHelper?.getCodeChallenge(codeVerifier);
-        await this.storageManager.setHybridDataParameter(pkceKey, codeVerifier, userId);
+        await this.storageManager.setSessionStateDataParameter(pkceKey, codeVerifier, userId);
       }
 
       if (authRequestConfig['client_secret']) {
@@ -840,7 +841,7 @@ class ThunderIDJavaScriptClient<T = Config> implements ThunderIDClient<T> {
       );
 
       // Kept so the callback can be compared with the state this request sent.
-      await this.storageManager.setHybridDataParameter(
+      await this.storageManager.setSessionStateDataParameter(
         getStateStorageKey(pkceKey),
         authorizeRequestParams.get(OIDCRequestConstants.Params.STATE) ?? '',
         userId,
@@ -850,7 +851,7 @@ class ThunderIDJavaScriptClient<T = Config> implements ThunderIDClient<T> {
 
       // The code is redeemed at the unit's token endpoint, so the unit is kept with the request.
       if (organizationUnitId !== undefined) {
-        await this.storageManager.setHybridDataParameter(
+        await this.storageManager.setSessionStateDataParameter(
           getOrganizationUnitStorageKey(pkceKey),
           organizationUnitId,
           userId,
@@ -968,7 +969,7 @@ class ThunderIDJavaScriptClient<T = Config> implements ThunderIDClient<T> {
     }
 
     const stateStorageKey: string = getStateStorageKey(extractPkceStorageKeyFromState(state ?? ''));
-    const expectedState: unknown = await this.storageManager.getHybridDataParameter(stateStorageKey, userId);
+    const expectedState: unknown = await this.storageManager.getSessionStateDataParameter(stateStorageKey, userId);
 
     // The stored state is left in place on a mismatch, so a stray callback cannot cancel the
     // sign-in that is still in progress.
@@ -980,18 +981,18 @@ class ThunderIDJavaScriptClient<T = Config> implements ThunderIDClient<T> {
       );
     }
 
-    await this.storageManager.removeHybridDataParameter(stateStorageKey, userId);
+    await this.storageManager.removeSessionStateDataParameter(stateStorageKey, userId);
 
     const discoveredTokenEndpoint: string | undefined = (await this.oidcProviderMetaDataProvider()).token_endpoint;
     const configData = await this.configProvider();
     const organizationUnitStorageKey: string = getOrganizationUnitStorageKey(extractPkceStorageKeyFromState(state));
-    const organizationUnitId: unknown = await this.storageManager.getHybridDataParameter(
+    const organizationUnitId: unknown = await this.storageManager.getSessionStateDataParameter(
       organizationUnitStorageKey,
       userId,
     );
 
     if (organizationUnitId !== undefined && organizationUnitId !== null) {
-      await this.storageManager.removeHybridDataParameter(organizationUnitStorageKey, userId);
+      await this.storageManager.removeSessionStateDataParameter(organizationUnitStorageKey, userId);
     }
 
     // A code from a sign-in bounded to an organization unit is redeemed at that unit's token endpoint.
@@ -1033,9 +1034,9 @@ class ThunderIDJavaScriptClient<T = Config> implements ThunderIDClient<T> {
     if (configData.enablePKCE) {
       body.set(
         'code_verifier',
-        `${await this.storageManager.getHybridDataParameter(extractPkceStorageKeyFromState(state), userId)}`,
+        `${await this.storageManager.getSessionStateDataParameter(extractPkceStorageKeyFromState(state), userId)}`,
       );
-      await this.storageManager.removeHybridDataParameter(extractPkceStorageKeyFromState(state), userId);
+      await this.storageManager.removeSessionStateDataParameter(extractPkceStorageKeyFromState(state), userId);
     }
 
     const tokenRequestHeaders: Record<string, string> = {
@@ -2009,7 +2010,7 @@ class ThunderIDJavaScriptClient<T = Config> implements ThunderIDClient<T> {
    * callback replaces a session that is still signed in.
    */
   protected async isOrganizationUnitBoundRequest(state: string, userId?: string): Promise<boolean> {
-    const organizationUnitId: unknown = await this.storageManager.getHybridDataParameter(
+    const organizationUnitId: unknown = await this.storageManager.getSessionStateDataParameter(
       getOrganizationUnitStorageKey(extractPkceStorageKeyFromState(state ?? '')),
       userId,
     );
@@ -2018,11 +2019,14 @@ class ThunderIDJavaScriptClient<T = Config> implements ThunderIDClient<T> {
   }
 
   protected async getPKCECode(state: string, userId?: string): Promise<string> {
-    return (await this.storageManager.getHybridDataParameter(extractPkceStorageKeyFromState(state), userId)) as string;
+    return (await this.storageManager.getSessionStateDataParameter(
+      extractPkceStorageKeyFromState(state),
+      userId,
+    )) as string;
   }
 
   protected async setPKCECode(pkce: string, state: string, userId?: string): Promise<void> {
-    return this.storageManager.setHybridDataParameter(extractPkceStorageKeyFromState(state), pkce, userId);
+    return this.storageManager.setSessionStateDataParameter(extractPkceStorageKeyFromState(state), pkce, userId);
   }
 
   public getInstanceId(): number {

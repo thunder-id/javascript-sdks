@@ -19,7 +19,19 @@ import type {JWTPayload} from 'jose';
  * Configuration for the ThunderID Nuxt module.
  * Extends `AuthClientConfig` from `@thunderid/node` for 1:1 SDK parity.
  */
-export interface ThunderIDNuxtConfig extends Omit<AuthClientConfig, 'baseUrl'> {
+/**
+ * Nitro storage mount names for the module's data: one for everything, or one for each kind of data.
+ */
+export type ThunderIDNuxtStorage =
+  | string
+  | {
+      persisted?: string;
+      session?: string;
+      sessionState?: string;
+      transient?: string;
+    };
+
+export interface ThunderIDNuxtConfig extends Omit<AuthClientConfig, 'baseUrl' | 'storage'> {
   /**
    * Base URL of the ThunderID server. Optional here because `NUXT_PUBLIC_THUNDERID_BASE_URL` can supply it, and the
    * server refuses to initialize when neither does.
@@ -73,6 +85,24 @@ export interface ThunderIDNuxtConfig extends Omit<AuthClientConfig, 'baseUrl'> {
   };
   /** Secret for signing session JWTs (use THUNDERID_SESSION_SECRET env var) */
   sessionSecret?: string;
+  /**
+   * Where the module keeps sessions and sign-ins in progress: the name of a Nitro storage mount point, or a mount
+   * for each kind of data (`session`, `sessionState`, `transient`, `persisted`; a kind left out goes to `session`).
+   * The session cookie then carries only a sealed reference to the session, so the access and refresh tokens never
+   * reach the browser, every instance that shares the mount shares the sessions, and removing a session from it
+   * ends the session at once. Back-channel logouts are recorded there too, unless `backchannelLogout.store` names
+   * another mount. Point the mount at Redis (or any unstorage driver) in `nitro.storage`. Without it, sessions are
+   * kept in the session cookie.
+   *
+   * @example
+   * ```ts
+   * export default defineNuxtConfig({
+   *   nitro: {storage: {sessions: {driver: 'redis', url: process.env.REDIS_URL}}},
+   *   thunderid: {storage: 'sessions'},
+   * });
+   * ```
+   */
+  storage?: ThunderIDNuxtStorage;
   /**
    * Flow Secret for this app. Sent in the `Flow-Secret` request header to authenticate the app
    * when an embedded (app-native) flow starts (use THUNDERID_FLOW_SECRET env var). Server-only,

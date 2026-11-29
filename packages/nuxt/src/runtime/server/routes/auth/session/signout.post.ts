@@ -12,6 +12,7 @@ import {
   getSessionCookieOptions,
   getTempSessionCookieName,
   getTempSessionCookieOptions,
+  endServerSession,
 } from '../../../utils/session';
 import {useRuntimeConfig} from '#imports';
 
@@ -53,9 +54,29 @@ export default defineEventHandler(async (event: H3Event): Promise<{error: string
     return {redirectUrl: fallbackUrl};
   }
 
+  // With a storage, the session is also removed from it, so a copy of the cookie stops working. When that fails,
+  // the cookies are kept, so the session is not left valid in storage with no way to sign it out again.
+  const endSession = async (): Promise<boolean> => {
+    try {
+      await endServerSession(session.sessionId);
+
+      return true;
+    } catch (err: unknown) {
+      // eslint-disable-next-line no-console
+      console.error('[thunderid] Could not remove the session from storage:', err instanceof Error ? err.message : err);
+
+      return false;
+    }
+  };
+  const sessionNotEnded: {error: string} = {error: 'The session could not be ended. Try signing out again.'};
+
   try {
     const client: ThunderIDNuxtClient = ThunderIDNuxtClient.getInstance();
     const signOutUrl: string = await client.signOut(session.sessionId);
+
+    if (!(await endSession())) {
+      return sessionNotEnded;
+    }
 
     clearCookies();
 
@@ -63,6 +84,10 @@ export default defineEventHandler(async (event: H3Event): Promise<{error: string
   } catch (err: any) {
     // eslint-disable-next-line no-console
     console.error('[thunderid] Sign-out error:', err?.message || err);
+    if (!(await endSession())) {
+      return sessionNotEnded;
+    }
+
     clearCookies();
     return {redirectUrl: fallbackUrl};
   }

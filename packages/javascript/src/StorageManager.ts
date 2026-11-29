@@ -5,12 +5,13 @@ import {AuthClientConfig} from './models/config';
 import {HeldFlowSession} from './models/embedded-flow';
 import {OIDCDiscoveryApiResponse} from './models/oidc-discovery';
 import {SessionData} from './models/session';
-import {Stores, Storage, TemporaryStore, HybridStore, TemporaryStoreValue} from './models/store';
+import {Stores, Storage, TemporaryStore, SessionStateStore, TemporaryStoreValue} from './models/store';
 import VendorConstants from './constants/VendorConstants';
 import logger from './utils/logger';
+import {getStorageKey} from './utils/storageKeys';
 
 type PartialData<T> = Partial<
-  AuthClientConfig<T> | OIDCDiscoveryApiResponse | SessionData | TemporaryStore | HybridStore
+  AuthClientConfig<T> | OIDCDiscoveryApiResponse | SessionData | TemporaryStore | SessionStateStore
 >;
 
 class StorageManager<T> {
@@ -66,17 +67,14 @@ class StorageManager<T> {
     await this.store.setData(key, dataToBeSavedJSON);
   }
 
-  protected resolveKey(store: Stores | string, userId?: string, instanceId?: string): string {
-    if (userId && instanceId) {
-      return `${store}-${instanceId}-${userId}`;
-    }
-    if (userId) {
-      return `${store}-${this.id}-${userId}`;
-    }
-    if (instanceId) {
-      return `${store}-${instanceId}`;
-    }
-    return `${store}-${this.id}`;
+  /**
+   * The key a value is kept under: `<vendor>:<scope>:<store>[:<userId>]`, such as
+   * `thunderid:0:CONSOLE:session:<session id>`. See `getStorageKey`.
+   *
+   * @param scope - Reads another instance's data, given as its storage scope (see `getStorageScope`).
+   */
+  protected resolveKey(store: Stores | string, userId?: string, scope?: string): string {
+    return getStorageKey(this.vendor, scope ?? this.id, store, userId);
   }
 
   protected static isLocalStorageAvailable(): boolean {
@@ -103,32 +101,32 @@ class StorageManager<T> {
   }
 
   public async setOIDCProviderMetaData(oidcProviderMetaData: Partial<OIDCDiscoveryApiResponse>): Promise<void> {
-    this.setDataInBulk(this.resolveKey(Stores.OIDCProviderMetaData), oidcProviderMetaData);
+    await this.setDataInBulk(this.resolveKey(Stores.OIDCProviderMetaData), oidcProviderMetaData);
   }
 
   public async setTemporaryData(temporaryData: Partial<TemporaryStore>, userId?: string): Promise<void> {
     await this.setDataInBulk(this.resolveKey(Stores.TemporaryData, userId), temporaryData);
   }
 
-  public async setHybridData(hybridData: Partial<HybridStore>, userId?: string): Promise<void> {
-    const resolvedKey = this.resolveKey(Stores.HybridData, userId);
+  public async setSessionStateData(sessionStateData: Partial<SessionStateStore>, userId?: string): Promise<void> {
+    const resolvedKey = this.resolveKey(Stores.SessionStateData, userId);
 
     if (StorageManager.isLocalStorageAvailable()) {
       const existingDataJSON = localStorage.getItem(resolvedKey);
-      const existingData: Partial<HybridStore> = existingDataJSON ? JSON.parse(existingDataJSON) : {};
-      const dataToBeSaved = {...existingData, ...hybridData};
+      const existingData: Partial<SessionStateStore> = existingDataJSON ? JSON.parse(existingDataJSON) : {};
+      const dataToBeSaved = {...existingData, ...sessionStateData};
       localStorage.setItem(resolvedKey, JSON.stringify(dataToBeSaved));
     } else {
-      await this.setDataInBulk(resolvedKey, hybridData);
+      await this.setDataInBulk(resolvedKey, sessionStateData);
     }
   }
 
   public async setSessionData(sessionData: Partial<SessionData>, userId?: string): Promise<void> {
-    this.setDataInBulk(this.resolveKey(Stores.SessionData, userId), sessionData);
+    await this.setDataInBulk(this.resolveKey(Stores.SessionData, userId), sessionData);
   }
 
   public async setCustomData<K>(key: string, customData: Partial<K>, userId?: string): Promise<void> {
-    this.setDataInBulk(this.resolveKey(key, userId), customData);
+    await this.setDataInBulk(this.resolveKey(key, userId), customData);
   }
 
   public async getConfigData(userId?: string): Promise<AuthClientConfig<T>> {
@@ -155,8 +153,8 @@ class StorageManager<T> {
     return {};
   }
 
-  public async getHybridData(userId?: string): Promise<HybridStore> {
-    const resolvedKey = this.resolveKey(Stores.HybridData, userId);
+  public async getSessionStateData(userId?: string): Promise<SessionStateStore> {
+    const resolvedKey = this.resolveKey(Stores.SessionStateData, userId);
 
     if (StorageManager.isLocalStorageAvailable()) {
       const storeDataJSON = localStorage.getItem(resolvedKey);
@@ -164,7 +162,10 @@ class StorageManager<T> {
         try {
           return JSON.parse(storeDataJSON);
         } catch (error) {
-          logger.error(`StorageManager: Failed to parse hybrid data from local storage for key ${resolvedKey}`, error);
+          logger.error(
+            `StorageManager: Failed to parse session state from local storage for key ${resolvedKey}`,
+            error,
+          );
           return {};
         }
       }
@@ -176,7 +177,7 @@ class StorageManager<T> {
       try {
         return JSON.parse(storeDataJSON);
       } catch (error) {
-        logger.error(`StorageManager: Failed to parse hybrid data from store for key ${resolvedKey}`, error);
+        logger.error(`StorageManager: Failed to parse session state from store for key ${resolvedKey}`, error);
         return {};
       }
     }
@@ -188,11 +189,11 @@ class StorageManager<T> {
   }
 
   public async setPersistedData(persistedData: Partial<TemporaryStore>, userId?: string): Promise<void> {
-    this.setDataInBulk(this.resolveKey(Stores.PersistedData, userId), persistedData);
+    await this.setDataInBulk(this.resolveKey(Stores.PersistedData, userId), persistedData);
   }
 
-  public async getSessionData(userId?: string, instanceId?: string): Promise<SessionData> {
-    return JSON.parse((await this.store.getData(this.resolveKey(Stores.SessionData, userId, instanceId))) ?? null);
+  public async getSessionData(userId?: string, scope?: string): Promise<SessionData> {
+    return JSON.parse((await this.store.getData(this.resolveKey(Stores.SessionData, userId, scope))) ?? null);
   }
 
   public async getCustomData<K>(key: string, userId?: string): Promise<K> {
@@ -234,8 +235,8 @@ class StorageManager<T> {
     await this.store.removeData(this.resolveKey(Stores.TemporaryData, userId));
   }
 
-  public async removeHybridData(userId?: string): Promise<void> {
-    const resolvedKey = this.resolveKey(Stores.HybridData, userId);
+  public async removeSessionStateData(userId?: string): Promise<void> {
+    const resolvedKey = this.resolveKey(Stores.SessionStateData, userId);
 
     if (StorageManager.isLocalStorageAvailable()) {
       localStorage.removeItem(resolvedKey);
@@ -265,8 +266,11 @@ class StorageManager<T> {
     return data && JSON.parse(data)[key];
   }
 
-  public async getHybridDataParameter(key: keyof HybridStore, userId?: string): Promise<TemporaryStoreValue> {
-    const resolvedKey = this.resolveKey(Stores.HybridData, userId);
+  public async getSessionStateDataParameter(
+    key: keyof SessionStateStore,
+    userId?: string,
+  ): Promise<TemporaryStoreValue> {
+    const resolvedKey = this.resolveKey(Stores.SessionStateData, userId);
 
     if (StorageManager.isLocalStorageAvailable()) {
       const existingDataJSON = localStorage.getItem(resolvedKey);
@@ -303,12 +307,12 @@ class StorageManager<T> {
     await this.setValue(this.resolveKey(Stores.TemporaryData, userId), key, value);
   }
 
-  public async setHybridDataParameter(
-    key: keyof HybridStore,
+  public async setSessionStateDataParameter(
+    key: keyof SessionStateStore,
     value: TemporaryStoreValue,
     userId?: string,
   ): Promise<void> {
-    const resolvedKey = this.resolveKey(Stores.HybridData, userId);
+    const resolvedKey = this.resolveKey(Stores.SessionStateData, userId);
 
     if (StorageManager.isLocalStorageAvailable()) {
       const existingDataJSON = localStorage.getItem(resolvedKey);
@@ -340,8 +344,8 @@ class StorageManager<T> {
     await this.removeValue(this.resolveKey(Stores.TemporaryData, userId), key);
   }
 
-  public async removeHybridDataParameter(key: keyof HybridStore, userId?: string): Promise<void> {
-    const resolvedKey = this.resolveKey(Stores.HybridData, userId);
+  public async removeSessionStateDataParameter(key: keyof SessionStateStore, userId?: string): Promise<void> {
+    const resolvedKey = this.resolveKey(Stores.SessionStateData, userId);
 
     if (StorageManager.isLocalStorageAvailable()) {
       const existingDataJSON = localStorage.getItem(resolvedKey);
@@ -354,21 +358,21 @@ class StorageManager<T> {
   }
 
   /**
-   * The `authId` of an authorization request is kept per execution, because the hybrid store is
+   * The `authId` of an authorization request is kept per execution, because the session state store is
    * shared by every tab: a single `authId` entry is overwritten by the next tab that starts a
    * sign-in, and the first tab then posts the other tab's `authId` with its own assertion. A
    * magic link opened in a new tab carries only the execution, and finds its `authId` here.
    */
   public async getFlowAuthId(executionId: string): Promise<string | undefined> {
-    return (await this.getHybridDataParameter(StorageManager.flowAuthIdKey(executionId))) as string | undefined;
+    return (await this.getSessionStateDataParameter(StorageManager.flowAuthIdKey(executionId))) as string | undefined;
   }
 
   public async setFlowAuthId(executionId: string, authId: string): Promise<void> {
-    await this.setHybridDataParameter(StorageManager.flowAuthIdKey(executionId), authId);
+    await this.setSessionStateDataParameter(StorageManager.flowAuthIdKey(executionId), authId);
   }
 
   public async removeFlowAuthId(executionId: string): Promise<void> {
-    await this.removeHybridDataParameter(StorageManager.flowAuthIdKey(executionId));
+    await this.removeSessionStateDataParameter(StorageManager.flowAuthIdKey(executionId));
   }
 
   private static flowAuthIdKey(executionId: string): string {

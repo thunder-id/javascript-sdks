@@ -1,11 +1,18 @@
 // Copyright 2025 The ThunderID Authors
 // SPDX-License-Identifier: Apache-2.0
 
-import {CookieConfig, SessionCookie, resolveSessionCookieSameSite, resolveSessionSecret} from '@thunderid/node';
+import {
+  CookieConfig,
+  ServerSessionCookie,
+  SessionCookie,
+  resolveSessionCookieSameSite,
+  resolveSessionSecret,
+} from '@thunderid/node';
 import type {IdToken, SessionCookieSameSite, TokenResponse} from '@thunderid/node';
 import type {H3Event} from 'h3';
-import type {ThunderIDSessionPayload} from '../../types';
 import {setChunkedCookie} from './chunkedCookie';
+import {getServerSessionOptions} from './serverStorage';
+import type {ThunderIDSessionPayload} from '../../types';
 
 const DEFAULT_EXPIRY_SECONDS = 3600;
 
@@ -47,10 +54,15 @@ export async function createSessionToken(
     /** Unix timestamp (seconds) of the sign-in. Defaults to now. */
     signedInAt?: number;
     userId: string;
+    /** For a token refresh: update the stored session, but never bring back one that has ended. */
+    existing?: boolean;
   },
   sessionSecret?: string,
 ): Promise<string> {
-  return SessionCookie.seal(
+  const expirySeconds: number = params.expirySeconds ?? DEFAULT_EXPIRY_SECONDS;
+
+  // With a storage, the claims go there and the cookie carries only a reference to them.
+  return ServerSessionCookie.seal(
     {
       accessToken: params.accessToken,
       accessTokenExpiresAt: params.accessTokenExpiresAt,
@@ -65,8 +77,19 @@ export async function createSessionToken(
       type: 'session',
     } as Omit<ThunderIDSessionPayload, 'iat' | 'exp'>,
     getSecret(sessionSecret),
-    Math.floor(Date.now() / 1000) + (params.expirySeconds ?? DEFAULT_EXPIRY_SECONDS),
+    Math.floor(Date.now() / 1000) + expirySeconds,
+    expirySeconds,
+    // The cookie expires with the session, not with the access token, so the stored session is told both.
+    {...getServerSessionOptions(), accessTokenExpiresAt: params.accessTokenExpiresAt, existing: params.existing},
   );
+}
+
+/**
+ * Ends a session kept in storage, so a copy of its cookie no longer works. Does nothing when sessions
+ * are kept in the cookie.
+ */
+export async function endServerSession(sessionId: string): Promise<void> {
+  await ServerSessionCookie.destroy(sessionId, getServerSessionOptions());
 }
 
 /**
@@ -97,9 +120,10 @@ export async function createTempSessionToken(
  * Decrypt a session cookie value. Throws when it is not a session cookie made with this secret, or has expired.
  */
 export async function verifySessionToken(token: string, sessionSecret?: string): Promise<ThunderIDSessionPayload> {
-  const payload: ThunderIDSessionPayload = await SessionCookie.unseal<ThunderIDSessionPayload>(
+  const payload: ThunderIDSessionPayload = await ServerSessionCookie.unseal<ThunderIDSessionPayload>(
     token,
     getSecret(sessionSecret),
+    getServerSessionOptions(),
   );
 
   if (payload.type !== 'session') {

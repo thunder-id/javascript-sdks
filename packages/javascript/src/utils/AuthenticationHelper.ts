@@ -19,6 +19,7 @@ import {SessionData} from '../models/session';
 import {IdToken, TokenResponse, AccessTokenApiResponse} from '../models/token';
 import {User} from '../models/user';
 import StorageManager from '../StorageManager';
+import {getStorageScope} from './storageKeys';
 
 /**
  * Provides core authentication helper utilities for token handling, endpoint resolution,
@@ -408,14 +409,10 @@ class AuthenticationHelper<T> {
     let sessionData: SessionData;
 
     if (sourceInstanceId) {
-      const {clientId} = configData;
-      let instanceKey: string;
-      if (clientId) {
-        instanceKey = `instance_${sourceInstanceId}-${clientId}`;
-      } else {
-        instanceKey = `instance_${sourceInstanceId}`;
-      }
-      sessionData = await this.storageManager.getSessionData(userId, instanceKey);
+      sessionData = await this.storageManager.getSessionData(
+        userId,
+        getStorageScope(sourceInstanceId, configData.clientId, (configData as {applicationId?: string}).applicationId),
+      );
 
       if (!sessionData?.access_token) {
         throw new ThunderIDAuthException(

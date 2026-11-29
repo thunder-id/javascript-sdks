@@ -45,6 +45,7 @@ const setSessionCookie = async (
       idToken: (tokens['id_token'] ?? tokens['idToken']) as string | undefined,
       sid: typeof idToken['sid'] === 'string' ? idToken['sid'] : undefined,
     },
+    sessionCookieExpiryTime,
   );
 
   setChunkedCookie(

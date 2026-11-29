@@ -494,7 +494,7 @@ const SignIn: FC<SignInProps> = ({
         const storageManager: any = await getStorageManager();
         await storageManager?.setFlowAuthId?.(executionId, authId);
       } catch {
-        logger.warn('Failed to store authId in hybrid storage.');
+        logger.warn('Failed to store authId in session state storage.');
       }
     }
   };
@@ -510,7 +510,7 @@ const SignIn: FC<SignInProps> = ({
       const storageManager: any = await getStorageManager();
       await storageManager?.removeFlowAuthId?.(executionId);
     } catch {
-      logger.warn('Failed to clear authId from hybrid storage.');
+      logger.warn('Failed to clear authId from session state storage.');
     }
   };
 

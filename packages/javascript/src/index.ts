@@ -1058,7 +1058,8 @@ export type {
 } from './models/oauth-request';
 export type {OIDCEndpoints} from './models/oidc-endpoints';
 export type {OIDCDiscoveryApiResponse} from './models/oidc-discovery';
-export type {Storage, TemporaryStore} from './models/store';
+export type {Storage, StorageConfig, TemporaryStore} from './models/store';
+export {Stores} from './models/store';
 export type {User, UserProfile, VerifiedAttribute} from './models/user';
 export type {SessionData, StoredFlowSession} from './models/session';
 export type {BackendBypass, BackendEndpoints, BackendSession, ResolvedBackendEndpoints} from './models/backend';
@@ -1252,6 +1253,7 @@ export {default as evaluateValidationRule, DEFAULT_VALIDATION_MESSAGE_KEYS} from
 export {default as processOpenIDScopes} from './utils/processOpenIDScopes';
 export {default as withVendorCSSClassPrefix} from './utils/withVendorCSSClassPrefix';
 export {default as getVendorPrefix} from './utils/getVendorPrefix';
+export {getStorageKey, getStorageScope} from './utils/storageKeys';
 
 export {
   default as logger,

@@ -1,7 +1,7 @@
 // Copyright 2025 The ThunderID Authors
 // SPDX-License-Identifier: Apache-2.0
 
-import {Config} from '@thunderid/javascript';
+import {Config, Storage, StorageConfig} from '@thunderid/javascript';
 
 /**
  * Session cookie configuration options shared across all server-side SDKs.
@@ -49,7 +49,7 @@ export interface SessionCookieConfig {
  * Configuration type for the ThunderID Node.js SDK.
  * Extends the base Config type from @thunderid/javascript with Node.js specific settings.
  */
-export type ThunderIDNodeConfig = Config & {
+export type ThunderIDNodeConfig = Omit<Config, 'storage'> & {
   /**
    * Access evaluation (AuthZEN) settings, for `evaluateAccess`, `evaluateAccesses` and `searchActions`.
    * The endpoints come from the server's `/.well-known/authzen-configuration` unless overridden here,
@@ -78,6 +78,27 @@ export type ThunderIDNodeConfig = Config & {
    * so that any server SDK (Node, Express, Next.js, …) inherits the same shape.
    */
   sessionCookie?: SessionCookieConfig;
+  /**
+   * Where the SDK keeps sessions, sign-ins in progress, and other data. Defaults to the memory of the process.
+   * Give a shared storage, such as Redis through {@link createRedisStorage}, so every instance of the application
+   * shares sessions and a session can be ended by removing it. The SDKs whose session lives in a cookie (Next.js,
+   * Nuxt) then put only a sealed reference to the session in the cookie, so the tokens never reach the browser.
+   *
+   * Pass one `Storage` for everything, or a `StorageConfig` with a storage for each kind of data. A kind left out
+   * goes to the `session` storage. The client configuration and the provider metadata always stay in the memory of
+   * the process, so the client secret is never written to a shared storage.
+   *
+   * @example
+   * ```ts
+   * import Redis from 'ioredis';
+   * import {createRedisStorage} from '@thunderid/node';
+   *
+   * const storage = createRedisStorage(new Redis(process.env.REDIS_URL));
+   * const config = {storage};
+   * // or: {storage: {session: storage, transient: anotherStorage}}
+   * ```
+   */
+  storage?: Storage | StorageConfig;
   /**
    * Vendor/brand namespace used to prefix cookie names and other server-side identifiers.
    * Override this when white-labeling the SDK under a different brand.

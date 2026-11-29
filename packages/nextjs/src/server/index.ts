@@ -5,6 +5,10 @@
 
 export {default as thunderid} from './thunderid';
 
+// Re-exported so a Next.js application builds its `storage` from this package alone.
+export {createRedisStorage} from '@thunderid/node';
+export type {RedisLikeClient, RedisStorageOptions, Storage, StorageConfig} from '@thunderid/node';
+
 export {default as ThunderIDProvider} from './ThunderIDProvider.js';
 export * from './ThunderIDProvider.js';
 

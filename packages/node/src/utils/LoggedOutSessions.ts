@@ -1,7 +1,7 @@
 // Copyright 2026 The ThunderID Authors
 // SPDX-License-Identifier: Apache-2.0
 
-import {BackchannelLogoutConstants} from '@thunderid/javascript';
+import {BackchannelLogoutConstants, Storage, getVendorPrefix} from '@thunderid/javascript';
 
 /**
  * Where an SDK that keeps its session in a cookie records the sessions a back-channel logout
@@ -69,6 +69,32 @@ export class InMemoryLogoutRecordStore implements LogoutRecordStore {
   }
 }
 
+const adapters: WeakMap<Storage, LogoutRecordStore> = new WeakMap<Storage, LogoutRecordStore>();
+
+/**
+ * Keeps logout records in the application's `storage`, so the records go wherever its sessions go and every
+ * instance sharing that storage sees them. The same adapter is returned for the same storage.
+ */
+export const toLogoutRecordStore = (storage: Storage): LogoutRecordStore => {
+  let adapter: LogoutRecordStore | undefined = adapters.get(storage);
+
+  if (!adapter) {
+    adapter = {
+      // A failed read is thrown, not taken for a missing record: a missing record lets the session through.
+      get: async (key: string): Promise<string | undefined> => {
+        const value: string | null | undefined = await storage.getData(key);
+
+        // A storage reports a missing key as an empty object, or `null`.
+        return value && value !== '{}' ? value : undefined;
+      },
+      set: (key: string, value: string, ttlSeconds: number): Promise<void> => storage.setData(key, value, ttlSeconds),
+    };
+    adapters.set(storage, adapter);
+  }
+
+  return adapter;
+};
+
 /**
  * The sessions that back-channel logout has ended, for an SDK whose session lives in a cookie the
  * server cannot delete. The logout handler records each ended session here, and every later read
@@ -81,8 +107,14 @@ export class InMemoryLogoutRecordStore implements LogoutRecordStore {
 class LoggedOutSessions {
   private store: LogoutRecordStore;
 
-  public constructor(store: LogoutRecordStore = new InMemoryLogoutRecordStore()) {
+  private vendor?: string;
+
+  /**
+   * @param vendor - The vendor the SDK runs under, which namespaces the record keys.
+   */
+  public constructor(store: LogoutRecordStore = new InMemoryLogoutRecordStore(), vendor?: string) {
     this.store = store;
+    this.vendor = vendor;
   }
 
   /**
@@ -101,19 +133,19 @@ class LoggedOutSessions {
     const expiresAt: number = Date.now() + ttlSeconds * 1000;
 
     if (logout.sid) {
-      await this.store.set(LoggedOutSessions.sidKey(logout.sid), JSON.stringify({expiresAt}), ttlSeconds);
+      await this.store.set(this.sidKey(logout.sid), JSON.stringify({expiresAt}), ttlSeconds);
 
       return;
     }
     if (logout.sub) {
       // A later logout must not be replaced by an earlier one that arrives out of order.
-      const existing: LogoutRecord | undefined = await this.read(LoggedOutSessions.subKey(logout.sub));
+      const existing: LogoutRecord | undefined = await this.read(this.subKey(logout.sub));
       const endedAt: number = Math.max(
         logout.issuedAt + (logout.clockTolerance ?? BackchannelLogoutConstants.DEFAULT_CLOCK_TOLERANCE_SECONDS),
         existing?.endedAt ?? 0,
       );
 
-      await this.store.set(LoggedOutSessions.subKey(logout.sub), JSON.stringify({endedAt, expiresAt}), ttlSeconds);
+      await this.store.set(this.subKey(logout.sub), JSON.stringify({endedAt, expiresAt}), ttlSeconds);
     }
   }
 
@@ -121,14 +153,14 @@ class LoggedOutSessions {
    * Reports whether the presented session was ended by a recorded logout.
    */
   public async isLoggedOut(session: PresentedSession): Promise<boolean> {
-    if (session.sid && (await this.read(LoggedOutSessions.sidKey(session.sid)))) {
+    if (session.sid && (await this.read(this.sidKey(session.sid)))) {
       return true;
     }
     if (!session.sub) {
       return false;
     }
 
-    const bySubject: LogoutRecord | undefined = await this.read(LoggedOutSessions.subKey(session.sub));
+    const bySubject: LogoutRecord | undefined = await this.read(this.subKey(session.sub));
 
     if (bySubject?.endedAt === undefined) {
       return false;
@@ -155,12 +187,12 @@ class LoggedOutSessions {
   }
 
   // Identifiers are encoded so one with a separator in it cannot land on another record's key.
-  private static sidKey(sid: string): string {
-    return `thunderid:logout:sid:${encodeURIComponent(sid)}`;
+  private sidKey(sid: string): string {
+    return `${getVendorPrefix(this.vendor)}:logout:sid:${encodeURIComponent(sid)}`;
   }
 
-  private static subKey(sub: string): string {
-    return `thunderid:logout:sub:${encodeURIComponent(sub)}`;
+  private subKey(sub: string): string {
+    return `${getVendorPrefix(this.vendor)}:logout:sub:${encodeURIComponent(sub)}`;
   }
 }
 

@@ -4,13 +4,18 @@
 import {
   ThunderIDRuntimeError,
   CookieConfig,
+  ServerSessionCookie,
   SessionCookie,
+  SessionCookieError,
   SessionCookieSameSite,
   resolveSessionCookieSameSite,
   resolveSessionSecret,
 } from '@thunderid/node';
+import type {ServerSessionOptions} from '@thunderid/node';
 import type {JWTPayload} from 'jose';
 import {getLoggedOutSessions} from './loggedOutSessions';
+import logger from './logger';
+import {getServerSessionOptions} from './serverStorage';
 import {DEFAULT_SESSION_COOKIE_EXPIRY_TIME} from '../constants/sessionConstants';
 
 const TEMP_SESSION_TTL_SECONDS: number = 15 * 60;
@@ -48,6 +53,8 @@ export interface SessionTokenPayload extends JWTPayload {
 /**
  * Reads and writes the session cookies. Their contents are encrypted in the BFF contract's session cookie
  * format (see `SessionCookie` in `@thunderid/node`), so the tokens in them cannot be read from the browser.
+ * With a `storage`, the session is kept there and the cookie carries only a sealed reference to it (see
+ * `ServerSessionCookie` in `@thunderid/node`).
  */
 class SessionManager {
   /**
@@ -111,8 +118,10 @@ class SessionManager {
     refreshToken: string,
     organizationId?: string,
     serverSession?: {idToken?: string; sid?: string; signedInAt?: number},
+    sessionTtlSeconds: number = this.resolveSessionCookieExpiry(),
+    options: {existing?: boolean; serverOptions?: ServerSessionOptions} = {},
   ): Promise<string> {
-    return SessionCookie.seal(
+    return ServerSessionCookie.seal(
       {
         accessToken,
         idToken: serverSession?.idToken,
@@ -128,15 +137,40 @@ class SessionManager {
       } as Omit<SessionTokenPayload, 'iat' | 'exp'>,
       this.getSecret(),
       Math.floor(Date.now() / 1000) + accessTokenTtlSeconds,
+      sessionTtlSeconds,
+      {...(options.serverOptions ?? getServerSessionOptions()), existing: options.existing},
     );
+  }
+
+  /**
+   * Reads the session id a session cookie carries or refers to, checking only that the cookie decrypts. Lets
+   * sign-out still remove a stored session when the session cannot be read from storage.
+   */
+  static async peekSessionId(token: string): Promise<string | undefined> {
+    return ServerSessionCookie.peekSessionId(token, this.getSecret());
+  }
+
+  /**
+   * Ends a session kept in storage, so a copy of its cookie no longer works. Does nothing when sessions
+   * are kept in the cookie.
+   */
+  static async endSession(sessionId: string): Promise<void> {
+    await ServerSessionCookie.destroy(sessionId, getServerSessionOptions());
   }
 
   /**
    * Verify and decode a session token
    */
-  static async verifySessionToken(token: string): Promise<SessionTokenPayload> {
+  static async verifySessionToken(
+    token: string,
+    serverOptions: ServerSessionOptions = getServerSessionOptions(),
+  ): Promise<SessionTokenPayload> {
     try {
-      const payload: SessionTokenPayload = await SessionCookie.unseal<SessionTokenPayload>(token, this.getSecret());
+      const payload: SessionTokenPayload = await ServerSessionCookie.unseal<SessionTokenPayload>(
+        token,
+        this.getSecret(),
+        serverOptions,
+      );
 
       if (payload.type !== 'session') {
         throw new Error('Invalid token type');
@@ -146,6 +180,8 @@ class SessionManager {
 
       return payload;
     } catch (error) {
+      this.reportMissingStorage(error);
+
       throw new ThunderIDRuntimeError(
         `Invalid session token: ${error instanceof Error ? error.message : 'Unknown error'}`,
         'invalid-session-token',
@@ -166,11 +202,19 @@ class SessionManager {
    *
    * Never use the returned payload for authorization.
    */
-  static async verifySessionTokenForRefresh(token: string): Promise<SessionTokenPayload> {
+  static async verifySessionTokenForRefresh(
+    token: string,
+    serverOptions: ServerSessionOptions = getServerSessionOptions(),
+  ): Promise<SessionTokenPayload> {
     try {
-      const payload: SessionTokenPayload = await SessionCookie.unseal<SessionTokenPayload>(token, this.getSecret(), {
-        ignoreExpiry: true,
-      });
+      const payload: SessionTokenPayload = await ServerSessionCookie.unseal<SessionTokenPayload>(
+        token,
+        this.getSecret(),
+        {
+          ...serverOptions,
+          ignoreExpiry: true,
+        },
+      );
 
       if (payload.type !== 'session') {
         throw new Error('Invalid token type');
@@ -180,6 +224,8 @@ class SessionManager {
 
       return payload;
     } catch (error) {
+      this.reportMissingStorage(error);
+
       throw new ThunderIDRuntimeError(
         `Invalid session token: ${error instanceof Error ? error.message : 'Unknown error'}`,
         'invalid-session-token-for-refresh',
@@ -216,6 +262,30 @@ class SessionManager {
       );
     }
   }
+
+  /**
+   * Says why every session looks signed out when the cookie refers to a session in storage but this part of the
+   * application was given none, which happens when `storage` reaches `ThunderIDProvider` but not
+   * `thunderIDProxy()`, or the other way round. Logged once per process.
+   */
+  private static reportMissingStorage(error: unknown): void {
+    if (
+      SessionManager.missingStorageReported ||
+      !(error instanceof SessionCookieError) ||
+      error.code !== 'unsupported'
+    ) {
+      return;
+    }
+
+    SessionManager.missingStorageReported = true;
+    logger.error(
+      '[SessionManager] The session cookie refers to a session kept in storage, but no `storage` is configured ' +
+        'here, so every request looks signed out. Pass the same `storage` to both `ThunderIDProvider` and ' +
+        '`thunderIDProxy()`.',
+    );
+  }
+
+  private static missingStorageReported = false;
 
   /**
    * Throws when a back-channel logout has ended the session this cookie carries. The cookie still

@@ -83,11 +83,13 @@ export default defineNuxtModule<ThunderIDNuxtConfig>({
       clientSecret: string;
       flowSecret: string;
       sessionSecret: string;
+      storage: ThunderIDNuxtConfig['storage'];
     } = {
       backchannelLogout: userOptions.backchannelLogout ?? {},
       clientSecret: process.env.THUNDERID_CLIENT_SECRET || userOptions.clientSecret || '',
       flowSecret: process.env.THUNDERID_FLOW_SECRET || userOptions.flowSecret || '',
       sessionSecret: process.env.THUNDERID_SESSION_SECRET || userOptions.sessionSecret || '',
+      storage: process.env.THUNDERID_STORAGE || userOptions.storage || '',
     };
 
     // Config validation deliberately does not happen here. `setup()` runs during
@@ -142,6 +144,8 @@ export default defineNuxtModule<ThunderIDNuxtConfig>({
 
     // Ensure clientSecret never leaks to public config
     const publicThunderID: Record<string, unknown> = options.runtimeConfig.public.thunderid as Record<string, unknown>;
+    // Storage is server-only: it lives in the private runtime config.
+    delete publicThunderID?.storage;
     if (publicThunderID?.clientSecret) {
       delete publicThunderID.clientSecret;
       // eslint-disable-next-line no-console
@@ -450,6 +454,7 @@ declare module '@nuxt/schema' {
       clientSecret: string;
       flowSecret: string;
       sessionSecret: string;
+      storage: ThunderIDNuxtConfig['storage'];
     };
   }
 }

@@ -53,13 +53,17 @@ export {default as searchActions} from './api/access/searchActions';
 
 // Stores
 export {default as MemoryCacheStore} from './stores/MemoryCacheStore';
+export {default as CategorizedStorage, getSessionStorage, isStorage} from './stores/CategorizedStorage';
+export type {CategorizedStorageOptions} from './stores/CategorizedStorage';
+export {default as createRedisStorage} from './stores/createRedisStorage';
+export type {RedisLikeClient, RedisStorageOptions} from './stores/createRedisStorage';
 
 // Utils
 export {default as CookieChunking} from './utils/CookieChunking';
 export {default as NodeCryptoUtils} from './utils/NodeCryptoUtils';
 export {default as SessionUtils} from './utils/SessionUtils';
 export {default as SessionIndex} from './utils/SessionIndex';
-export {default as LoggedOutSessions, InMemoryLogoutRecordStore} from './utils/LoggedOutSessions';
+export {default as LoggedOutSessions, InMemoryLogoutRecordStore, toLogoutRecordStore} from './utils/LoggedOutSessions';
 export type {LogoutRecordStore, PresentedSession} from './utils/LoggedOutSessions';
 export type {IndexedSessions, SessionBinding} from './utils/SessionIndex';
 export {default as generateSessionId} from './utils/generateSessionId';
@@ -75,6 +79,8 @@ export {
 export {default as getSessionCookieOptions} from './utils/getSessionCookieOptions';
 export {default as SessionCookie, SessionCookieError} from './utils/SessionCookie';
 export type {SessionCookieClaims, SessionCookieErrorCode} from './utils/SessionCookie';
+export {default as ServerSessionCookie} from './utils/ServerSessionCookie';
+export type {ServerSessionOptions} from './utils/ServerSessionCookie';
 export {default as resolveSessionSecret, SESSION_SECRET_ENV} from './utils/resolveSessionSecret';
 export {
   default as resolveSessionCookieSameSite,
