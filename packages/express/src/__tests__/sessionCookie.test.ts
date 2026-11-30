@@ -19,11 +19,11 @@ describe('the Express session cookie', () => {
     vi.unstubAllEnvs();
   });
 
-  it('is Secure with the __Host- prefix in production, on Path=/', () => {
+  it('is Secure with the __Host-Http- prefix in production, on Path=/', () => {
     vi.stubEnv('NODE_ENV', 'production');
     const client: ThunderIDExpressClient = clientWith({});
 
-    expect(client.getSessionCookieName()).toBe('__Host-thunderid-session');
+    expect(client.getSessionCookieName()).toBe('__Host-Http-thunderid-session');
     expect(client.getSessionCookieOptions()).toMatchObject({
       httpOnly: true,
       path: '/',
@@ -36,7 +36,13 @@ describe('the Express session cookie', () => {
     vi.stubEnv('NODE_ENV', 'development');
 
     expect(clientWith({}).getSessionCookieName()).toBe('thunderid-session');
-    expect(clientWith({sessionCookie: {secure: true}}).getSessionCookieName()).toBe('__Host-thunderid-session');
+    expect(clientWith({sessionCookie: {secure: true}}).getSessionCookieName()).toBe('__Host-Http-thunderid-session');
+  });
+
+  it('drops Http- from the prefix when the app turns off HttpOnly, so browsers still accept the cookie', () => {
+    vi.stubEnv('NODE_ENV', 'production');
+
+    expect(clientWith({sessionCookie: {httpOnly: false}}).getSessionCookieName()).toBe('__Host-thunderid-session');
   });
 
   it('keeps a name the app chose as it is', () => {
@@ -51,7 +57,7 @@ describe('the Express session cookie', () => {
 
     clientWith({}).clearSessionCookie({clearCookie} as unknown as express.Response);
 
-    expect(clearCookie).toHaveBeenCalledWith('__Host-thunderid-session', {
+    expect(clearCookie).toHaveBeenCalledWith('__Host-Http-thunderid-session', {
       httpOnly: true,
       path: '/',
       sameSite: 'strict',
@@ -72,11 +78,11 @@ describe('the Express sign-in cookie', () => {
     vi.unstubAllEnvs();
   });
 
-  it('is Lax, so it comes back on the redirect to the callback, and Secure with __Host- in production', () => {
+  it('is Lax, so it comes back on the redirect to the callback, and Secure with __Host-Http- in production', () => {
     vi.stubEnv('NODE_ENV', 'production');
     const client: ThunderIDExpressClient = clientWith({});
 
-    expect(client.getSessionStateCookieName()).toBe('__Host-thunderid-session-state');
+    expect(client.getSessionStateCookieName()).toBe('__Host-Http-thunderid-session-state');
     expect(client.getSessionStateCookieOptions()).toEqual({
       httpOnly: true,
       maxAge: 900_000,

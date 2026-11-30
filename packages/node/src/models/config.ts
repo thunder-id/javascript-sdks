@@ -33,7 +33,7 @@ export interface SessionCookieConfig {
    * cross-site request forgery, and logs a warning. The cookie that carries a sign-in in progress is always `'lax'`.
    */
   sameSite?: 'lax' | 'strict' | 'none';
-  /** Whether the cookie requires HTTPS. Default: `true` when `NODE_ENV` is `production`, otherwise `false`. A Secure cookie also gets the `__Host-` prefix, unless `name` is set. */
+  /** Whether the cookie requires HTTPS. Default: `true` when `NODE_ENV` is `production`, otherwise `false`. A Secure cookie also gets the `__Host-Http-` prefix, unless `name` is set. */
   secure?: boolean;
   /**
    * Full override of the cookie name. If not set, derived from `vendor`.

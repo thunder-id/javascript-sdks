@@ -88,11 +88,11 @@ describe('SessionManager session cookie', () => {
     await expect(SessionManager.verifySessionToken(token)).resolves.toMatchObject({sub: 'user-1'});
   });
 
-  it('names the cookies with __Host- and makes them Secure in production', () => {
+  it('names the cookies with __Host-Http- and makes them Secure in production', () => {
     vi.stubEnv('NODE_ENV', 'production');
 
-    expect(SessionManager.getSessionCookieName()).toMatch(/^__Host-/);
-    expect(SessionManager.getTempSessionCookieName()).toMatch(/^__Host-/);
+    expect(SessionManager.getSessionCookieName()).toMatch(/^__Host-Http-thunderid-/);
+    expect(SessionManager.getTempSessionCookieName()).toMatch(/^__Host-Http-thunderid-/);
     expect(SessionManager.getSessionCookieOptions(60)).toMatchObject({path: '/', secure: true});
   });
 
