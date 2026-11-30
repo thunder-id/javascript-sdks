@@ -1,3 +1,10 @@
+## 1.26.0
+
+### ✨ Improvements
+* Name production session cookies with the __Host-Http- prefix by @brionmario in https://github.com/thunder-id/javascript-sdks/pull/197
+
+**Full Changelog**: https://github.com/thunder-id/javascript-sdks/compare/sdk/nextjs/v1.25.0...sdk/nextjs/v1.26.0
+
 ## 1.25.0
 
 ### ✨ Improvements

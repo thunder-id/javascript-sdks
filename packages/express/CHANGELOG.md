@@ -1,3 +1,10 @@
+## 1.23.0
+
+### ✨ Improvements
+* Name production session cookies with the __Host-Http- prefix by @brionmario in https://github.com/thunder-id/javascript-sdks/pull/197
+
+**Full Changelog**: https://github.com/thunder-id/javascript-sdks/compare/sdk/express/v1.22.0...sdk/express/v1.23.0
+
 ## 1.22.0
 
 ### ✨ Improvements
