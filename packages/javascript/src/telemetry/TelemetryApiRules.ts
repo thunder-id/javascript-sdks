@@ -57,6 +57,10 @@ export interface TelemetryApiRulesOptions {
    * Sub-collections reported as an action on their parent.
    */
   parentActions?: TelemetryParentActions;
+  /**
+   * Words that end in `s` but are not plurals, such as `cors`, so never a collection.
+   */
+  singularWords?: string[];
 }
 
 /**
@@ -99,6 +103,8 @@ export class TelemetryApiRules {
 
   private readonly parentActions: TelemetryParentActions;
 
+  private readonly singularWords: ReadonlySet<string>;
+
   constructor(
     private readonly bases: string[],
     private readonly origin: string,
@@ -110,6 +116,7 @@ export class TelemetryApiRules {
     this.addressWords = lower(options.addressWords);
     this.kinds = lower(options.kinds);
     this.parentActions = options.parentActions ?? {};
+    this.singularWords = lower(options.singularWords);
   }
 
   /**
@@ -209,14 +216,14 @@ export class TelemetryApiRules {
     let index = 0;
 
     // Words in front of the first collection, such as `design` in `/design/themes`.
-    while (index < path.length && !TelemetryApiRules.isCollection(path[index])) {
+    while (index < path.length && !this.isCollection(path[index])) {
       if (!TEMPLATE_WORD.test(path[index])) {
         break;
       }
       route.push(path[index].toLowerCase());
       index += 1;
     }
-    if (index === path.length || !TelemetryApiRules.isCollection(path[index])) {
+    if (index === path.length || !this.isCollection(path[index])) {
       // No collection: `PUT /server-config/{name}` is a change to `server-config`.
       if (path.length === 2 && change !== 'create' && WORD.test(path[0])) {
         const type: string = path[0].toLowerCase();
@@ -242,7 +249,7 @@ export class TelemetryApiRules {
     let parent: string | undefined;
     for (;;) {
       const collection: string = path[index].toLowerCase();
-      const type: string = TelemetryNames.singular(collection);
+      const type: string = TelemetryNames.singular(collection, this.singularWords);
       route.push(collection);
       index += 1;
       const data: Record<string, string> = parent ? {parent_type: parent} : {};
@@ -292,7 +299,7 @@ export class TelemetryApiRules {
         WORD.test(segment) &&
         !TelemetryApiRules.isChangeWord(segment) &&
         path[index + 2] !== undefined &&
-        TelemetryApiRules.isCollection(path[index + 2])
+        this.isCollection(path[index + 2])
       ) {
         route.push(segment.toLowerCase(), '{id}');
         index += 2;
@@ -320,7 +327,7 @@ export class TelemetryApiRules {
       const rest: string[] = path.slice(index).map((part: string) => part.toLowerCase());
 
       // A sub-resource of the item.
-      if (TelemetryApiRules.isCollection(path[index])) {
+      if (this.isCollection(path[index])) {
         parent = type;
         continue;
       }
@@ -390,12 +397,12 @@ export class TelemetryApiRules {
   }
 
   /** Whether a segment names a collection, such as `applications`, and is not an action. */
-  private static isCollection(segment: string): boolean {
+  private isCollection(segment: string): boolean {
     return (
       segment.length > 2 &&
       WORD.test(segment) &&
       !TelemetryApiRules.isChangeWord(segment) &&
-      TelemetryNames.isCollection(segment.toLowerCase())
+      TelemetryNames.isCollection(segment.toLowerCase(), this.singularWords)
     );
   }
 

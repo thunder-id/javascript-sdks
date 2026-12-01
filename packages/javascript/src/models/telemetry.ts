@@ -107,7 +107,8 @@ export interface TelemetryMapping {
   tables?: Record<string, Record<string, unknown>>;
   /**
    * The shape of one event. Strings may hold `{{path}}` expressions read from the event, with filters
-   * (`{{attributes.user.id | uuid}}`). A key starting with `...` spreads an object value into its parent.
+   * (`{{attributes.user.id | uuid}}`, `{{attributes.page | default: /}}`). A key starting with `...`
+   * spreads an object value into its parent.
    * An expression that reads nothing leaves its key out.
    */
   template: Record<string, unknown>;
@@ -180,6 +181,12 @@ export interface TelemetryConfig {
    */
   prefix?: string;
   /**
+   * Words that end in `s` but are not plurals, such as `cors`, `sms` or `news`, so they are never read
+   * as a collection, in page names and API events alike. Without `['cors']`,
+   * `PUT /server-config/cors` is `cor.update`; with it, `server-config.update`. Defaults to none.
+   */
+  singularWords?: string[];
+  /**
    * The token the endpoint gets. A string is the only token sent; the app's own token never is.
    * `false` sends none, for an endpoint on the app's origin that a backend authenticates by its
    * session cookie. Unset: the app's own token for an endpoint on the app's origin (none when the app
@@ -204,6 +211,11 @@ export interface TelemetryEvent {
      * The organization, when known.
      */
     organization?: {id: string};
+    /**
+     * The route pattern of the page the user was on, such as `/applications/:id`, on every kind of
+     * event; unset before the first page view and on a page `pages.exclude` hides.
+     */
+    page?: string;
     /**
      * The route pattern of a page, or the path template of an API call, never the URL itself.
      */

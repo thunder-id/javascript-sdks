@@ -18,6 +18,14 @@ describe('TelemetryNames', () => {
     expect(TelemetryNames.pageName('/home')).toBe('app.home-view');
   });
 
+  it('names a collection right below another as a view of the first', () => {
+    expect(TelemetryNames.pageName('/applications/types')).toBe('application.types-view');
+    expect(TelemetryNames.pageName('/organizations/:org/applications/types')).toBe('application.types-view');
+    // An id between them still makes the lower one a collection of its own.
+    expect(TelemetryNames.pageName('/projects/:project/applications')).toBe('application.list-view');
+    expect(TelemetryNames.pageName('/applications/:id/settings')).toBe('setting.list-view');
+  });
+
   it('reads plurals by English spelling, with no list of words', () => {
     expect(TelemetryNames.singular('applications')).toBe('application');
     expect(TelemetryNames.singular('policies')).toBe('policy');
@@ -26,6 +34,15 @@ describe('TelemetryNames', () => {
     expect(TelemetryNames.isCollection('access')).toBe(false);
     expect(TelemetryNames.isCollection('status')).toBe(false);
     expect(TelemetryNames.isCollection('settings')).toBe(true);
+  });
+
+  it('keeps configured singular words as they are', () => {
+    const words: ReadonlySet<string> = new Set(['cors', 'sms']);
+    expect(TelemetryNames.singular('cors')).toBe('cor');
+    expect(TelemetryNames.singular('cors', words)).toBe('cors');
+    expect(TelemetryNames.isCollection('sms', words)).toBe(false);
+    expect(TelemetryNames.pageName('/settings/sms', words)).toBe('setting.sms-view');
+    expect(TelemetryNames.pageName('/applications', words)).toBe('application.list-view');
   });
 
   it('adds the prefix to a full name only when one is set', () => {

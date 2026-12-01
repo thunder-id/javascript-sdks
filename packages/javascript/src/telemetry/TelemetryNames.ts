@@ -57,10 +57,13 @@ export class TelemetryNames {
   /**
    * The singular of a collection's path segment: `applications` is `application`, `policies` is
    * `policy`, and a word that is not a collection stays as it is.
+   *
+   * @param segment - The path segment, lower case.
+   * @param singularWords - Words that end in `s` but are not plurals, such as `cors`, from configuration.
    */
-  static singular(segment: string): string {
-    // A word ending in `-ss` (`access`) or `-us` (`status`) is not a plural.
-    if (segment.endsWith('ss') || segment.endsWith('us')) {
+  static singular(segment: string, singularWords?: ReadonlySet<string>): string {
+    // A word ending in `-ss` (`access`) or `-us` (`status`), or one configured as singular, is not a plural.
+    if (segment.endsWith('ss') || segment.endsWith('us') || singularWords?.has(segment)) {
       return segment;
     }
     if (segment.endsWith('ies')) {
@@ -78,8 +81,8 @@ export class TelemetryNames {
   /**
    * Whether a path segment names a collection: a plural word.
    */
-  static isCollection(segment: string): boolean {
-    return TelemetryNames.singular(segment) !== segment;
+  static isCollection(segment: string, singularWords?: ReadonlySet<string>): boolean {
+    return TelemetryNames.singular(segment, singularWords) !== segment;
   }
 
   /**
@@ -96,9 +99,14 @@ export class TelemetryNames {
    * - `/applications/:id` is `application.detail-view`;
    * - `/applications/create` and `/applications/:id/status` are `application.create-view` and
    *   `application.status-view`, and `/applications/:id/settings` is `setting.list-view`;
+   * - `/applications/types`, a collection right below another with no id between them, is a view of the
+   *   first: `application.types-view`;
    * - `/organizations/:org/home` is `organization.home-view`, and `/` is `app.home-view`.
+   *
+   * @param pattern - The route pattern.
+   * @param singularWords - Words that end in `s` but are not plurals, from configuration.
    */
-  static pageName(pattern: string): string {
+  static pageName(pattern: string, singularWords?: ReadonlySet<string>): string {
     const segments: string[] = pattern.split('/').filter((segment: string) => segment !== '');
     if (segments.length === 0) {
       return 'app.home-view';
@@ -107,7 +115,7 @@ export class TelemetryNames {
     const owner = (before: number): string => {
       for (let i: number = before; i >= 0; i -= 1) {
         if (!TelemetryNames.isParameter(segments[i])) {
-          return TelemetryNames.singular(segments[i]);
+          return TelemetryNames.singular(segments[i], singularWords);
         }
       }
       return 'app';
@@ -115,8 +123,18 @@ export class TelemetryNames {
     if (TelemetryNames.isParameter(last)) {
       return `${owner(segments.length - 2)}.detail-view`;
     }
-    if (TelemetryNames.isCollection(last)) {
-      return `${TelemetryNames.singular(last)}.list-view`;
+    if (TelemetryNames.isCollection(last, singularWords)) {
+      const before: string | undefined = segments[segments.length - 2];
+      // A collection right below another, with no id between them, belongs to it: `/applications/types`
+      // is the applications' types page, not a list of types of its own.
+      if (
+        before !== undefined &&
+        !TelemetryNames.isParameter(before) &&
+        TelemetryNames.isCollection(before, singularWords)
+      ) {
+        return `${TelemetryNames.singular(before, singularWords)}.${last}-view`;
+      }
+      return `${TelemetryNames.singular(last, singularWords)}.list-view`;
     }
     return `${owner(segments.length - 2)}.${last}-view`;
   }

@@ -298,6 +298,44 @@ describe('Telemetry', () => {
     ]);
   });
 
+  it('reads configured singular words as one thing, in page names and API events', async () => {
+    const api = 'https://api.example.com';
+    const plain = build({});
+    plain.telemetry.page('/server-config/cors');
+    plain.telemetry.api('PUT', `${api}/server-config/cors`, {}, {ok: true});
+    await plain.telemetry.flush();
+    expect(plain.sent.flat().map((event: TelemetryEvent) => event.name)).toEqual(['cor.list-view', 'cor.update']);
+
+    const {sent, telemetry} = build({singularWords: ['CORS']});
+    telemetry.page('/server-config/cors');
+    telemetry.api('PUT', `${api}/server-config/cors`, {}, {ok: true});
+    await telemetry.flush();
+    expect(sent.flat().map((event: TelemetryEvent) => event.name)).toEqual([
+      'server-config.cors-view',
+      'server-config.update',
+    ]);
+  });
+
+  it('adds the page the user is on to every event, and none for an excluded page', async () => {
+    const {sent, telemetry} = build({pages: {exclude: ['/secret/**']}});
+    telemetry.auth('sign-in');
+    telemetry.page('/applications/:id');
+    telemetry.api('POST', 'https://api.example.com/groups', {}, {ok: true});
+    telemetry.link('https://docs.example.com/guides');
+    telemetry.auth('sign-out');
+    telemetry.page('/secret/:token');
+    telemetry.track('report.download');
+    await telemetry.flush();
+    expect(sent.flat().map((event: TelemetryEvent) => [event.name, event.attributes.page])).toEqual([
+      ['auth.sign-in', undefined],
+      ['application.detail-view', '/applications/:id'],
+      ['group.create', '/applications/:id'],
+      ['link.open', '/applications/:id'],
+      ['auth.sign-out', '/applications/:id'],
+      ['report.download', undefined],
+    ]);
+  });
+
   it('reports only a well-formed code for a failed sign-in', () => {
     expect(Telemetry.signInFailureData('AUTH-1001')).toEqual({error_code: 'AUTH-1001'});
     expect(Telemetry.signInFailureData('Invalid password for alice')).toEqual({});

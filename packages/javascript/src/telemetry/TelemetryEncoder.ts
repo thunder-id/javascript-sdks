@@ -77,6 +77,7 @@ export class TelemetryEncoder {
                   'event.kind': event.kind,
                   'event.name': event.name,
                   'organization.id': event.attributes.organization?.id,
+                  'page.route': event.attributes.page,
                   'url.template': event.attributes.route,
                   'user.id': event.attributes.user?.id,
                   'user_agent.original': event.attributes.userAgent,
@@ -171,19 +172,28 @@ export class TelemetryEncoder {
    *
    * - `uuid`: the value when it is a UUID, lower-cased, else nothing;
    * - `lookup: <table>`: the value's entry in one of the mapping's tables;
-   * - `date`: an ISO 8601 time as milliseconds since the epoch.
+   * - `date`: an ISO 8601 time as milliseconds since the epoch;
+   * - `default: <text>`: the value, or the text when the value reads nothing, as in
+   *   `{{attributes.page | default: /}}`.
    */
   private applyFilter(filter: string, value: unknown): unknown {
-    const [filterName, argument] = filter.split(':').map((part: string) => part.trim());
+    const colon: number = filter.indexOf(':');
+    const filterName: string = (colon < 0 ? filter : filter.slice(0, colon)).trim();
+    // Everything after the first `:`, so an argument may hold one, as a URL does.
+    const argument: string | undefined = colon < 0 ? undefined : filter.slice(colon + 1).trim();
     switch (filterName) {
       case 'uuid':
         return typeof value === 'string' && UUID.test(value) ? value.toLowerCase() : undefined;
       case 'lookup':
-        return typeof value === 'string' ? this.mapping?.tables?.[argument]?.[value] : undefined;
+        return typeof value === 'string' && argument !== undefined
+          ? this.mapping?.tables?.[argument]?.[value]
+          : undefined;
       case 'date': {
         const time: number = typeof value === 'string' ? Date.parse(value) : NaN;
         return Number.isNaN(time) ? undefined : time;
       }
+      case 'default':
+        return value === undefined || value === null || value === '' ? (argument ?? '') : value;
       default:
         return value;
     }

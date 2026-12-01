@@ -88,6 +88,14 @@ export class Telemetry {
 
   private readonly names: TelemetryNames;
 
+  private readonly singularWords: ReadonlySet<string>;
+
+  /**
+   * The route pattern of the page the user is on, added to every event; unset before the first page
+   * and on a page that `pages.exclude` hides.
+   */
+  private currentPage: string | undefined;
+
   private queue: TelemetryEvent[] = [];
 
   private timer: ReturnType<typeof setTimeout> | undefined;
@@ -110,6 +118,7 @@ export class Telemetry {
     private readonly dependencies: TelemetryDependencies,
   ) {
     this.names = new TelemetryNames(config.prefix);
+    this.singularWords = new Set((config.singularWords ?? []).map((word: string) => word.toLowerCase()));
     this.encoder = new TelemetryEncoder(config.format ?? 'otlp', config.mapping);
     this.apiRules = new TelemetryApiRules(
       [...dependencies.apiBases, ...(config.apiEvents?.apis ?? [])],
@@ -119,6 +128,7 @@ export class Telemetry {
         addressWords: config.apiEvents?.addressWords,
         kinds: config.apiEvents?.kinds,
         parentActions: config.apiEvents?.parentActions,
+        singularWords: config.singularWords,
       },
     );
   }
@@ -147,10 +157,12 @@ export class Telemetry {
    */
   page(pattern: string): void {
     const pages: TelemetryKindConfig | undefined = this.config.pages;
-    if (!Telemetry.enabled(pages) || TelemetryNames.matchesAny(pattern, pages?.exclude)) {
+    const excluded: boolean = TelemetryNames.matchesAny(pattern, pages?.exclude);
+    this.currentPage = excluded ? undefined : pattern;
+    if (!Telemetry.enabled(pages) || excluded) {
       return;
     }
-    this.add('page', pages?.names?.[pattern] ?? TelemetryNames.pageName(pattern), pattern, {});
+    this.add('page', pages?.names?.[pattern] ?? TelemetryNames.pageName(pattern, this.singularWords), pattern, {});
   }
 
   /**
@@ -334,6 +346,8 @@ export class Telemetry {
     const timestamp: string = new Date().toISOString();
     // A copy, so a later change by the caller does not reach the event.
     const snapshot: Record<string, string> = {...data};
+    // The page it happened on, read now, before a later navigation.
+    const page: string | undefined = this.currentPage;
     // Read now, so the event keeps the user and organization it had when it happened.
     const lookup: Promise<TelemetryIdentity> = this.identity();
     this.pending = this.pending.then(async () => {
@@ -342,6 +356,7 @@ export class Telemetry {
         attributes: {
           data: snapshot,
           organization: identity.organizationId ? {id: identity.organizationId} : undefined,
+          page,
           route,
           user: identity.userId ? {id: identity.userId} : undefined,
           userAgent: this.dependencies.userAgent,
