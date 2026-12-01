@@ -17,7 +17,7 @@
 // Runs before the SDKs are tagged, against the branch being released (GITHUB_REF_NAME). Writes the
 // GitHub release body to <out-dir>/<dir>.md and adds the same notes, under a `## <version>`
 // heading, to the top of packages/<dir>/CHANGELOG.md. Needs `gh`, authenticated through GH_TOKEN,
-// and the SDKs' tags in the local clone.
+// the SDKs' tags in the local clone, and the workspace's dependencies installed (for Prettier).
 
 import {execFileSync} from 'node:child_process';
 import {existsSync, mkdirSync, readFileSync, writeFileSync} from 'node:fs';
@@ -116,10 +116,15 @@ function changelogEntry(version, notes) {
     .trim()}\n`;
 }
 
+// Formats the file with the SDK's own Prettier config, so the release commit passes `format:check`.
 function prependChangelog(dir, entry) {
   const file = join('packages', dir, 'CHANGELOG.md');
   const existing = existsSync(file) ? readFileSync(file, 'utf8') : '';
   writeFileSync(file, existing ? `${entry}\n${existing}` : entry);
+  execFileSync('pnpm', ['exec', 'prettier', '--write', 'CHANGELOG.md'], {
+    cwd: join('packages', dir),
+    stdio: ['ignore', 'ignore', 'inherit'],
+  });
 }
 
 const release = JSON.parse(readFileSync(releaseFile, 'utf8'));
