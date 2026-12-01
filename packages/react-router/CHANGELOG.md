@@ -1,3 +1,13 @@
+## 1.26.0
+
+### ✨ Improvements
+
+- Name nested collection pages, add the page to every event and configurable singular words by @bhagyasakalanka in
+  https://github.com/thunder-id/javascript-sdks/pull/194
+
+**Full Changelog**:
+https://github.com/thunder-id/javascript-sdks/compare/sdk/react-router/v1.25.0...sdk/react-router/v1.26.0
+
 ## 1.25.0
 
 ### ✨ Improvements

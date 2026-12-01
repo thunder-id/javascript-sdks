@@ -1,3 +1,12 @@
+## 1.28.0
+
+### ✨ Improvements
+
+- Name nested collection pages, add the page to every event and configurable singular words by @bhagyasakalanka in
+  https://github.com/thunder-id/javascript-sdks/pull/194
+
+**Full Changelog**: https://github.com/thunder-id/javascript-sdks/compare/sdk/vue/v1.27.0...sdk/vue/v1.28.0
+
 ## 1.27.0
 
 ### ✨ Improvements

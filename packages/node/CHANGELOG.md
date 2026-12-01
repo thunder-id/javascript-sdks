@@ -1,3 +1,12 @@
+## 1.25.0
+
+### ✨ Improvements
+
+- Name nested collection pages, add the page to every event and configurable singular words by @bhagyasakalanka in
+  https://github.com/thunder-id/javascript-sdks/pull/194
+
+**Full Changelog**: https://github.com/thunder-id/javascript-sdks/compare/sdk/node/v1.24.0...sdk/node/v1.25.0
+
 ## 1.24.0
 
 ### ✨ Improvements
