@@ -62,6 +62,27 @@ describe('TelemetryEncoder', () => {
     ]);
   });
 
+  it('fills an expression that reads nothing from its default, which may hold a colon', () => {
+    const encoder = new TelemetryEncoder('mapping', {
+      template: {
+        page: 'https://app.example.com{{attributes.page | default: /}}',
+        route: '{{attributes.route | default: https://app.example.com/}}',
+      },
+    });
+    expect(encoder.map(event)).toEqual({page: 'https://app.example.com/', route: '/applications'});
+    expect(encoder.map({...event, attributes: {...event.attributes, page: '/groups/:id', route: undefined}})).toEqual({
+      page: 'https://app.example.com/groups/:id',
+      route: 'https://app.example.com/',
+    });
+  });
+
+  it('sends the page as page.route in OpenTelemetry', () => {
+    const [body] = new TelemetryEncoder('otlp').encode([
+      {...event, attributes: {...event.attributes, page: '/applications/:id'}},
+    ]);
+    expect(body).toContain('{"key":"page.route","value":{"stringValue":"/applications/:id"}}');
+  });
+
   it('sends each event on its own when the mapping asks, and nothing for no events', () => {
     const encoder: TelemetryEncoder = new TelemetryEncoder('mapping', {batch: 'each', template: {n: '{{name}}'}});
     expect(encoder.encode([event, event])).toEqual([
