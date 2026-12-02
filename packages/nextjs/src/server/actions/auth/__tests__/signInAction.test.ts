@@ -35,7 +35,7 @@ describe('signInAction', () => {
       new ThunderIDAPIError(JSON.stringify({code: 'FES-1004', message: 'Invalid request'}), 'FLOW', 'node', 400),
     );
 
-    const result = await signInAction({executionId: 'e-1'}, {});
+    const result = await signInAction({executionId: 'e-1'});
 
     expect(result).toMatchObject({serverError: {code: 'FES-1004'}, statusCode: 400, success: false});
   });
@@ -43,8 +43,19 @@ describe('signInAction', () => {
   it('returns only the message for any other failure', async () => {
     client.signIn.mockRejectedValue(new Error('offline'));
 
-    const result = await signInAction({executionId: 'e-1'}, {});
+    const result = await signInAction({executionId: 'e-1'});
 
     expect(result).toEqual({error: 'offline', success: false});
+  });
+
+  it('takes the flow endpoint and Flow Secret from the configuration, not from a second argument', async () => {
+    client.signIn.mockResolvedValue({executionId: 'e-1', flowStatus: 'INCOMPLETE'});
+    const payload = {applicationId: 'app-1', flowType: 'AUTHENTICATION'};
+    // The client provider still passes a request config as the second argument.
+    const callWithRequest = signInAction as unknown as (...args: unknown[]) => ReturnType<typeof signInAction>;
+
+    await callWithRequest(payload, {flowSecret: 'other-secret', url: 'https://other.example/flow'});
+
+    expect(client.signIn).toHaveBeenCalledWith(payload, {}, expect.any(String));
   });
 });

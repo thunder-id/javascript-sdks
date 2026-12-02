@@ -157,6 +157,19 @@ describe('POST /api/auth/signin', () => {
       expect(result).toEqual({data: stepResponse, success: true});
     });
 
+    it('takes the flow endpoint and Flow Secret from the configuration, not from the body', async () => {
+      const flowPayload = {applicationId: 'app-1', flowType: 'AUTHENTICATION'};
+      mockClientInstance.signIn.mockResolvedValueOnce({executionId: 'e-1', flowStatus: 'INCOMPLETE'});
+      vi.mocked(readBody).mockResolvedValue({
+        payload: flowPayload,
+        request: {flowSecret: 'other-secret', url: 'https://other.example/flow'},
+      });
+
+      await (signinHandler as any)(mockEvent);
+
+      expect(mockClientInstance.signIn).toHaveBeenCalledWith(flowPayload, {}, expect.any(String));
+    });
+
     it("keeps the server's error envelope when the step is refused", async () => {
       const serverError = {code: 'FES-1004', message: 'Invalid request'};
       mockClientInstance.signIn.mockRejectedValueOnce(Object.assign(new Error('Invalid request'), {serverError}));

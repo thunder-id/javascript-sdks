@@ -58,9 +58,11 @@ export function useThunderID(): ThunderIDContext {
   /**
    * Sign in the user.
    *
-   * **Embedded flow**: call with `(payload, request)` where `payload` has an
-   * `applicationId` (start a new flow) or `executionId` (continue one) property
-   * — mirrors `ThunderIDNuxtClient.signIn`'s own payload detection server-side.
+   * **Embedded flow**: call with a `payload` that has an `applicationId`
+   * (start a new flow) or `executionId` (continue one) property — mirrors
+   * `ThunderIDNuxtClient.signIn`'s own payload detection server-side. A second
+   * (request config) argument is accepted for compatibility and ignored: the
+   * server takes the flow endpoint from its own configuration.
    * The method POSTs to `/api/auth/signin` and returns the flow-step response
    * or a synthesized completion response once the server has set the session
    * cookie.
@@ -78,11 +80,11 @@ export function useThunderID(): ThunderIDContext {
 
     if (isEmbedded) {
       const payload: Record<string, unknown> = arg0 as Record<string, unknown>;
-      const request: Record<string, unknown> = (args[1] ?? {}) as Record<string, unknown>;
       let res: {data: any; success: boolean};
       try {
+        // Only the payload goes to the server, which resolves the flow endpoint from its own configuration.
         res = await $fetch<{data: any; success: boolean}>(NuxtAPIRoutes.SIGN_IN, {
-          body: {payload, request},
+          body: {payload},
           method: 'POST',
         });
       } catch (error: unknown) {

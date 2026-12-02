@@ -24,7 +24,9 @@ import {useRuntimeConfig} from '#imports';
  * Request body:
  * - `payload` — the embedded flow step payload.
  *   When omitted or `{}`, the flow is initialised and the authorize URL is returned.
- * - `request` — optional per-step config (e.g. `{ url }` override).
+ *
+ * The flow endpoint and the Flow Secret come from the server's configuration. Any other field in
+ * the body is ignored.
  *
  * Response shape:
  * ```json
@@ -68,9 +70,8 @@ export default defineEventHandler(async (event: H3Event) => {
   }
 
   // ── Parse request body ────────────────────────────────────────────────────
-  const body: {payload?: Record<string, unknown>; request?: Record<string, unknown>} = await readBody(event);
+  const body: {payload?: Record<string, unknown>} = await readBody(event);
   const payload: Record<string, unknown> = body?.payload ?? {};
-  const request: Record<string, unknown> = body?.request ?? {};
 
   // ── Initiate redirect-based sign-in (no payload) ────────────────────────────
   // An embedded (app-native) flow always sends a payload — either `{applicationId, flowType}`
@@ -94,7 +95,7 @@ export default defineEventHandler(async (event: H3Event) => {
   // ── Execute embedded flow step ─────────────────────────────────────────────
   let response: unknown;
   try {
-    response = await client.signIn(payload, request, sessionId);
+    response = await client.signIn(payload, {}, sessionId);
   } catch (err: any) {
     throw createError({
       // Keeps the server's error envelope, so the browser can tell the failures apart, e.g. an expired flow

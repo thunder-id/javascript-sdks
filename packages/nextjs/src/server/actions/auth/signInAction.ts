@@ -25,13 +25,14 @@ type RequestCookies = Awaited<ReturnType<typeof cookies>>;
  * Server action for signing in a user.
  * Handles the embedded sign-in flow and manages session cookies.
  *
+ * It takes only the flow payload. The flow endpoint and the Flow Secret come from the server's
+ * configuration, the same as for every other server-side flow call.
+ *
  * @param payload - The embedded sign-in flow payload
- * @param request - The embedded flow execute request config
  * @returns Promise that resolves when sign-in is complete
  */
 const signInAction = async (
   payload?: any,
-  request?: EmbeddedFlowExecuteRequestConfig,
 ): Promise<{
   data?:
     | {
@@ -96,7 +97,7 @@ const signInAction = async (
     }
 
     // Handle embedded sign-in flow
-    const response: any = await client.signIn(payload, request!, sessionId);
+    const response: any = await client.signIn(payload, {} as EmbeddedFlowExecuteRequestConfig, sessionId);
 
     if (response.flowStatus === EmbeddedSignInFlowStatus.Complete) {
       // On the V2 platform, a completed embedded flow (without a preceding `/authorize` redirect,
