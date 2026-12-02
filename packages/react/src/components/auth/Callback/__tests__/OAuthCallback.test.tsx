@@ -2,7 +2,7 @@
 // SPDX-License-Identifier: Apache-2.0
 
 import {render, waitFor} from '@testing-library/react';
-import {afterEach, beforeEach, describe, expect, it, vi} from 'vitest';
+import {afterEach, beforeEach, describe, expect, it, type Mock, vi} from 'vitest';
 import {OAuthCallback} from '../OAuthCallback';
 
 describe('OAuthCallback', () => {
@@ -21,9 +21,9 @@ describe('OAuthCallback', () => {
     window.opener = originalOpener;
   });
 
-  it('sends postMessage to window.opener if it exists', async () => {
+  it('sends postMessage to window.opener if it is on the same origin', async () => {
     const postMessageMock: any = vi.fn();
-    window.opener = {postMessage: postMessageMock};
+    window.opener = {location: {origin: window.location.origin}, postMessage: postMessageMock};
     window.history.replaceState(
       {},
       '',
@@ -44,6 +44,27 @@ describe('OAuthCallback', () => {
         window.location.origin,
       );
     });
+  });
+
+  it('continues the flow when the opener is on another origin', async () => {
+    const postMessageMock: Mock<Window['postMessage']> = vi.fn();
+    const onNavigate: Mock<(path: string) => void> = vi.fn();
+    window.opener = {
+      get location(): Location {
+        throw new DOMException('Blocked a frame from accessing a cross-origin frame.', 'SecurityError');
+      },
+      postMessage: postMessageMock,
+    };
+    sessionStorage.setItem('thunderid_oauth_test-state', JSON.stringify({path: '/custom-path', timestamp: Date.now()}));
+    window.history.replaceState({}, '', '/callback?code=valid-code&state=test-state');
+
+    render(<OAuthCallback onNavigate={onNavigate} />);
+
+    await waitFor(() => {
+      expect(onNavigate).toHaveBeenCalledWith('/custom-path?code=valid-code');
+    });
+
+    expect(postMessageMock).not.toHaveBeenCalled();
   });
 
   it('navigates with error if state is missing', async () => {

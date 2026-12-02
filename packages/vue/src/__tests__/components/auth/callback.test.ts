@@ -54,6 +54,49 @@ describe('Callback', () => {
     expect(navigatedPath).toContain('code=auth-code-456');
   });
 
+  it('should post the OAuth params to a same-origin opener', () => {
+    const originalOpener: Window | null = window.opener as Window | null;
+    const postMessage = vi.fn<Window['postMessage']>();
+    window.opener = {location: {origin: window.location.origin}, postMessage};
+    setWindowLocation('http://localhost:3000/callback?code=auth-code&state=popup-state');
+
+    const onNavigate = vi.fn<(path: string) => void>();
+    mount(Callback, {
+      props: {onNavigate},
+    });
+
+    window.opener = originalOpener;
+    expect(postMessage).toHaveBeenCalledWith(
+      {code: 'auth-code', error: null, errorDescription: null, nonce: null, state: 'popup-state'},
+      window.location.origin,
+    );
+    expect(onNavigate).not.toHaveBeenCalled();
+  });
+
+  it('should continue the flow when the opener is on another origin', () => {
+    const originalOpener: Window | null = window.opener as Window | null;
+    const postMessage = vi.fn<Window['postMessage']>();
+    window.opener = {
+      get location(): Location {
+        throw new DOMException('Blocked a frame from accessing a cross-origin frame.', 'SecurityError');
+      },
+      postMessage,
+    };
+    const state = 'rp-popup-state';
+    setWindowLocation(`http://localhost:3000/callback?code=auth-code&state=${state}`);
+    sessionStorage.setItem(`thunderid_oauth_${state}`, JSON.stringify({path: '/dashboard', timestamp: Date.now()}));
+
+    const onNavigate = vi.fn<(path: string) => void>();
+    mount(Callback, {
+      props: {onNavigate},
+    });
+
+    window.opener = originalOpener;
+    expect(postMessage).not.toHaveBeenCalled();
+    expect(onNavigate).toHaveBeenCalledTimes(1);
+    expect(onNavigate.mock.calls[0]?.[0]).toContain('code=auth-code');
+  });
+
   it('should include nonce in forwarded params when present', () => {
     const state = 'test-state-789';
     setWindowLocation(`http://localhost:3000/callback?code=auth-code&state=${state}&nonce=test-nonce`);
