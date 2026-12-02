@@ -2,6 +2,7 @@
 // SPDX-License-Identifier: Apache-2.0
 
 import {
+  getStorageScope,
   AuthClientConfig,
   BackchannelLogoutConstants,
   DeviceAuthorizationOptions,
@@ -52,7 +53,11 @@ import {
 import AuthURLCallback from './models/AuthURLCallback';
 import {ThunderIDNodeConfig} from './models/config';
 import {ManagementResourceKey, ThunderIDNodeManagementClient} from './models/management';
-import MemoryCacheStore from './stores/MemoryCacheStore';
+import CategorizedStorage from './stores/CategorizedStorage';
+
+// How long a session's data is kept in storage when the session cookie sets no expiry: a day, the
+// session cookie's own default.
+const DEFAULT_SESSION_TTL_SECONDS: number = 24 * 60 * 60;
 import createManagementClient from './utils/createManagementClient';
 import NodeCryptoUtils from './utils/NodeCryptoUtils';
 import SessionIndex, {IndexedSessions, SessionBinding} from './utils/SessionIndex';
@@ -75,8 +80,16 @@ class ThunderIDNodeClient<T extends ThunderIDNodeConfig = ThunderIDNodeConfig> e
   }
 
   public override async initialize(config: T, storage?: Storage): Promise<boolean> {
-    const merged = {...(config as any), instanceId: this._nodeInstanceId};
-    const store: Storage = storage ?? new MemoryCacheStore();
+    // The storage holds connections, so it is not kept with the configuration.
+    const {storage: configuredStorage, ...rest} = config as ThunderIDNodeConfig;
+    const merged = {...(rest as any), instanceId: this._nodeInstanceId};
+    const store: Storage =
+      storage ??
+      new CategorizedStorage(configuredStorage, {
+        scope: getStorageScope(this._nodeInstanceId, config.clientId, config.applicationId),
+        sessionTtlSeconds: config.sessionCookie?.expiryTime ?? DEFAULT_SESSION_TTL_SECONDS,
+        vendor: config.vendor,
+      });
     return super.initialize(merged as unknown as T, store);
   }
 
@@ -578,7 +591,14 @@ class ThunderIDNodeClient<T extends ThunderIDNodeConfig = ThunderIDNodeConfig> e
       // A process can serve a stored session before any call loaded the discovery document.
       await this.loadOpenIDProviderConfiguration(false);
 
-      return super.refreshAccessToken(userId);
+      const refreshed: TokenResponse | User = await super.refreshAccessToken(userId);
+
+      // The refresh extends the session in storage, so its back-channel logout index is renewed with it.
+      if (userId) {
+        await this.indexSession(userId, await this.getStorageManager().getSessionData(userId));
+      }
+
+      return refreshed;
     })().finally((): void => {
       this._refreshesInFlight.delete(key);
     });

@@ -267,7 +267,7 @@ const SignIn: Component = defineComponent({
       await setChallengeToken(null);
       const sm = getStorageManager?.();
       if (sm) {
-        await sm.removeHybridDataParameter('authId');
+        await sm.removeSessionStateDataParameter('authId');
       }
       isTimeoutDisabled.value = false;
       oauthCodeProcessedFlag.value = false;
@@ -452,7 +452,7 @@ const SignIn: Component = defineComponent({
       if (urlParams.authId) {
         const sm = getStorageManager?.();
         if (sm) {
-          await sm.setHybridDataParameter('authId', urlParams.authId);
+          await sm.setSessionStateDataParameter('authId', urlParams.authId);
         }
       }
 
@@ -499,7 +499,7 @@ const SignIn: Component = defineComponent({
             if (urlParams.authId) {
               const sm = getStorageManager?.();
               if (sm) {
-                await sm.setHybridDataParameter('authId', urlParams.authId);
+                await sm.setSessionStateDataParameter('authId', urlParams.authId);
               }
             }
             initiateOAuthRedirect(redirectURL, vendor);
@@ -644,7 +644,7 @@ const SignIn: Component = defineComponent({
             if (urlParams.authId) {
               const sm = getStorageManager?.();
               if (sm) {
-                await sm.setHybridDataParameter('authId', urlParams.authId);
+                await sm.setSessionStateDataParameter('authId', urlParams.authId);
               }
             }
             initiateOAuthRedirect(redirectURL, vendor);

@@ -3,8 +3,8 @@
 
 import {StorageManager} from '@thunderid/javascript';
 
-const SID_INDEX = 'backchannel_logout_sid';
-const SUB_INDEX = 'backchannel_logout_sub';
+const SID_INDEX = 'logout-index:sid';
+const SUB_INDEX = 'logout-index:sub';
 
 /**
  * Local session identifiers mapped to the time each session began, in milliseconds.

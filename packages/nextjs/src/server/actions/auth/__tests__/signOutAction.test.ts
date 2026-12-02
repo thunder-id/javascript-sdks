@@ -18,10 +18,12 @@ vi.mock('../../../getClient', () => ({
 
 vi.mock('../../../../utils/SessionManager', () => ({
   default: {
+    endSession: vi.fn(),
     getSessionCookieName: vi.fn(),
     getSessionCookieOptions: vi.fn(),
     getTempSessionCookieName: vi.fn(),
     getTempSessionCookieOptions: vi.fn(),
+    peekSessionId: vi.fn(),
     verifySessionTokenForRefresh: vi.fn(),
   },
 }));
@@ -74,6 +76,24 @@ describe('signOutAction', () => {
     expect(deleteCookie).toHaveBeenCalledWith({httpOnly: true, name: 'temp', path: '/', sameSite: 'lax', secure: true});
   });
 
+  it('removes the session from storage, so a copy of the cookie stops working', async () => {
+    withSession('session-1');
+
+    await signOutAction();
+
+    expect(SessionManager.endSession as unknown as Mock).toHaveBeenCalledWith('session-1');
+  });
+
+  it('keeps the cookies and reports failure when the session cannot be removed from storage', async () => {
+    withSession('session-1');
+    (SessionManager.endSession as unknown as Mock).mockRejectedValueOnce(new Error('storage down'));
+
+    const result = await signOutAction();
+
+    expect(result).toEqual({error: 'The session could not be ended. Try signing out again.', success: false});
+    expect(deleteChunkedCookie).not.toHaveBeenCalled();
+  });
+
   it('ends the server session when the access token has expired', async () => {
     withSession('session-1');
 
@@ -92,6 +112,20 @@ describe('signOutAction', () => {
 
     expect(signOut).not.toHaveBeenCalled();
     expect(result).toEqual({data: {signOutUrl: '/'}, success: true});
+  });
+
+  it('reports failure and keeps the cookies when the session cannot be read or removed from storage', async () => {
+    (getChunkedCookie as unknown as Mock).mockReturnValue('sealed');
+    // The storage is down: the session cannot be read, and so it cannot be removed either.
+    (SessionManager.verifySessionTokenForRefresh as unknown as Mock).mockRejectedValue(new Error('storage down'));
+    (SessionManager.peekSessionId as unknown as Mock).mockResolvedValue('session-1');
+    (SessionManager.endSession as unknown as Mock).mockRejectedValue(new Error('storage down'));
+
+    const result = await signOutAction();
+
+    expect(SessionManager.endSession as unknown as Mock).toHaveBeenCalledWith('session-1');
+    expect(result).toEqual({error: 'The session could not be ended. Try signing out again.', success: false});
+    expect(deleteChunkedCookie).not.toHaveBeenCalled();
   });
 
   it('succeeds without a session, without asking the server', async () => {

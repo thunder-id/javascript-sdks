@@ -2,9 +2,10 @@
 // SPDX-License-Identifier: Apache-2.0
 
 import {createError, type H3Event} from 'h3';
-import {requireServerSession} from './serverSession';
+import {requireServerSession, useServerSession} from './serverSession';
 import {createSessionToken, getSessionCookieName, getSessionCookieOptions} from './session';
 import {setChunkedCookie} from './chunkedCookie';
+import {getServerSessionOptions} from './serverStorage';
 import type {ThunderIDSessionPayload} from '../../types';
 import {useRuntimeConfig} from '#imports';
 
@@ -112,6 +113,21 @@ export async function refreshServerSession(
     refreshed = (await res.json()) as OIDCTokenRefreshResponse;
   } catch (err: unknown) {
     const msg: string = err instanceof Error ? err.message : String(err);
+    // With a storage, another instance may have refreshed this session first and rotated the refresh
+    // token. The storage then already holds fresh tokens for the session.
+    const current: ThunderIDSessionPayload | null = getServerSessionOptions().storage
+      ? await useServerSession(event)
+      : null;
+
+    if (
+      current &&
+      current.accessToken !== session.accessToken &&
+      (!current.accessTokenExpiresAt ||
+        current.accessTokenExpiresAt - REFRESH_SKEW_SECONDS > Math.floor(Date.now() / 1000))
+    ) {
+      return current;
+    }
+
     // eslint-disable-next-line no-console
     console.error('[thunderid] Token refresh failed:', msg);
     throw createError({
@@ -133,7 +149,11 @@ export async function refreshServerSession(
     signedInAt: session.signedInAt ?? session.iat,
     userId: session.sub,
   };
-  const newSessionToken: string = await createSessionToken(refreshedSession, privateConfig?.sessionSecret);
+  // A refresh updates the session; it must not bring back one that sign-out ended while it was in flight.
+  const newSessionToken: string = await createSessionToken(
+    {...refreshedSession, existing: true},
+    privateConfig?.sessionSecret,
+  );
 
   setChunkedCookie(event, getSessionCookieName(), newSessionToken, getSessionCookieOptions());
 

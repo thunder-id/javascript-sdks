@@ -13,8 +13,9 @@ export interface Storage {
    * Retrieves a value by its key.
    *
    * @param key - The key of the value to retrieve
-   * @returns A promise that resolves with the stored value
-   * @throws Error if the key doesn't exist or retrieval fails
+   * @returns A promise that resolves with the stored value, or with `'{}'` (or `null`) when there is none
+   * @throws Error only when the read itself fails. A missing key is not an error, so a failure can never be
+   * mistaken for a missing value, such as a missing back-channel logout record.
    */
   getData(key: string): Promise<string>;
 
@@ -32,10 +33,27 @@ export interface Storage {
    *
    * @param key - The unique identifier for the stored value
    * @param value - The string value to store
+   * @param ttlSeconds - How long the value is needed. A store that can expire values should drop it after
+   * that; one that cannot may ignore it. When it is left out, the value is kept until it is removed.
    * @returns A promise that resolves when the value is successfully stored
    * @throws Error if storage operation fails
    */
-  setData(key: string, value: string): Promise<void>;
+  setData(key: string, value: string, ttlSeconds?: number): Promise<void>;
+}
+
+/**
+ * A storage for each kind of data the SDK keeps, for an application that wants them in different places.
+ * A kind left out is kept in the `session` storage.
+ */
+export interface StorageConfig {
+  /** Data kept across sign-outs, such as the application id. */
+  persisted?: Storage;
+  /** Tokens and everything else tied to a signed-in session. */
+  session?: Storage;
+  /** A sign-in in progress: the PKCE verifier, `state`, and the `authId` of an embedded flow. */
+  sessionState?: Storage;
+  /** Short-lived data, such as flags set while a request is handled. */
+  transient?: Storage;
 }
 
 /**
@@ -49,9 +67,9 @@ export type TemporaryStoreValue = string | string[] | boolean | number | OIDCEnd
 export type TemporaryStore = Record<string, TemporaryStoreValue>;
 
 /**
- * Represents a key-value store for hybrid data storage.
+ * Represents a key-value store for a sign-in in progress.
  */
-export type HybridStore = Record<string, TemporaryStoreValue>;
+export type SessionStateStore = Record<string, TemporaryStoreValue>;
 
 /**
  * Enum representing different types of data stores used in the application.
@@ -60,30 +78,32 @@ export enum Stores {
   /**
    * Store for configuration data that defines the application's behavior and settings.
    */
-  ConfigData = 'config_data',
+  ConfigData = 'config',
 
   /**
    * Store for OpenID Connect provider metadata, including endpoints and configuration.
    */
-  OIDCProviderMetaData = 'oidc_provider_meta_data',
+  OIDCProviderMetaData = 'provider-metadata',
 
   /**
    * Store for persisted data that needs to be retained across sessions and application restarts.
    */
-  PersistedData = 'persisted_data',
+  PersistedData = 'persisted',
 
   /**
    * Store for user session-related data like tokens and authentication state.
    */
-  SessionData = 'session_data',
+  SessionData = 'session',
 
   /**
    * Store for temporary data that needs to persist only for a short duration.
    */
-  TemporaryData = 'temporary_data',
+  TemporaryData = 'transient',
 
   /**
-   * Store for data that leverages local storage if available, falling back to the configured storage.
+   * Store for a sign-in in progress (the PKCE verifier, `state`, the `authId` of an embedded flow). It has to
+   * survive the redirect to the authorization server and back, and a magic link opened in another tab, so a
+   * browser keeps it in local storage when it has one. Elsewhere it goes to the configured storage.
    */
-  HybridData = 'hybrid_data',
+  SessionStateData = 'session-state',
 }

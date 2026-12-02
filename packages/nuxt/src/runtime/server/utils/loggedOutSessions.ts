@@ -1,8 +1,8 @@
 // Copyright 2026 The ThunderID Authors
 // SPDX-License-Identifier: Apache-2.0
 
-import {LoggedOutSessions, type LogoutRecordStore} from '@thunderid/node';
-import {useStorage} from 'nitropack/runtime';
+import {LoggedOutSessions, toLogoutRecordStore} from '@thunderid/node';
+import {fromNitroStorage, getSessionMount} from './nitroStorage';
 import type {ThunderIDNuxtConfig, ThunderIDSessionPayload} from '../../types';
 import {useRuntimeConfig} from '#imports';
 
@@ -15,36 +15,19 @@ function getConfig(): BackchannelLogoutConfig {
 }
 
 /**
- * Records in a Nitro storage mount point, so the application's own storage driver decides where
- * they live and which instances share them.
- */
-function fromNitroStorage(mount: string): LogoutRecordStore {
-  const storage: ReturnType<typeof useStorage> = useStorage(mount);
-
-  return {
-    get: async (key: string): Promise<string | undefined> => {
-      // A driver may hand the record back already parsed.
-      const value: unknown = await storage.getItem(key);
-
-      if (value === null || value === undefined) {
-        return undefined;
-      }
-
-      return typeof value === 'string' ? value : JSON.stringify(value);
-    },
-    set: (key: string, value: string, ttlSeconds: number): Promise<void> =>
-      storage.setItem(key, value, {ttl: ttlSeconds}),
-  };
-}
-
-/**
  * Returns the list of sessions that back-channel logout has ended.
  */
 export function getLoggedOutSessions(): LoggedOutSessions {
   if (!sessions) {
-    const mount: string | undefined = getConfig()?.store;
+    // Recorded where sessions are kept, unless a mount of its own is named, so a logout reaches every instance.
+    // An empty mount name, as an unset environment variable leaves it, means none was given.
+    // eslint-disable-next-line @typescript-eslint/prefer-nullish-coalescing -- An empty string must fall back too.
+    const mount: string | undefined = getConfig()?.store || getSessionMount(useRuntimeConfig().thunderid?.storage);
 
-    sessions = new LoggedOutSessions(mount ? fromNitroStorage(mount) : undefined);
+    sessions = new LoggedOutSessions(
+      mount ? toLogoutRecordStore(fromNitroStorage(mount)) : undefined,
+      (useRuntimeConfig().public?.thunderid as {vendor?: string} | undefined)?.vendor,
+    );
   }
 
   return sessions;

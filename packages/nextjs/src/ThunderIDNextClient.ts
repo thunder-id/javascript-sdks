@@ -34,6 +34,7 @@ import {ThunderIDNextConfig} from './models/config';
 import getClientOrigin from './server/actions/getClientOrigin';
 import getSessionId from './server/actions/getSessionId';
 import decorateConfigWithNextEnv from './utils/decorateConfigWithNextEnv';
+import {setServerStorage} from './utils/serverStorage';
 
 class ThunderIDNextClient<T extends ThunderIDNextConfig = ThunderIDNextConfig> extends ThunderIDNodeClient<T> {
   public isInitialized = false;
@@ -58,6 +59,20 @@ class ThunderIDNextClient<T extends ThunderIDNextConfig = ThunderIDNextConfig> e
   }
 
   override async initialize(config: T, storage?: Storage): Promise<boolean> {
+    // Registered before the early return, so a storage given on any render reaches the session cookies.
+    const {
+      applicationId: configuredApplicationId,
+      clientId: configuredClientId,
+      storage: configuredStorage,
+      vendor,
+    } = decorateConfigWithNextEnv(config ?? ({} as T));
+
+    setServerStorage(configuredStorage, {
+      applicationId: configuredApplicationId,
+      clientId: configuredClientId,
+      vendor,
+    });
+
     if (this.isInitialized) {
       return Promise.resolve(true);
     }

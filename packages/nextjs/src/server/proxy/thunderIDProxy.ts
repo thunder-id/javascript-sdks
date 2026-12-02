@@ -2,6 +2,7 @@
 // SPDX-License-Identifier: Apache-2.0
 
 import {CookieChunking, LogoutRecordStore} from '@thunderid/node';
+import type {ServerSessionOptions} from '@thunderid/node';
 import {NextRequest, NextResponse} from 'next/server';
 import {REFRESH_BUFFER_SECONDS} from '../../constants/sessionConstants';
 import {ThunderIDNextConfig} from '../../models/config';
@@ -16,6 +17,7 @@ import {
 import decorateConfigWithNextEnv from '../../utils/decorateConfigWithNextEnv';
 import handleRefreshToken from '../../utils/handleRefreshToken';
 import {setLogoutRecordStore} from '../../utils/loggedOutSessions';
+import {getServerSessionOptions, setServerStorage} from '../../utils/serverStorage';
 import SessionManager, {SessionTokenPayload} from '../../utils/SessionManager';
 import {getSessionFromRequest, getSessionIdFromRequest} from '../../utils/sessionUtils';
 
@@ -184,6 +186,16 @@ const thunderIDProxy =
     // Resolve full config from passed options + environment variable fallbacks.
     const resolvedConfig: ThunderIDNextConfig = decorateConfigWithNextEnv(resolvedOptions as ThunderIDNextConfig);
 
+    setServerStorage(resolvedConfig.storage, {
+      applicationId: resolvedConfig.applicationId,
+      clientId: resolvedConfig.clientId,
+      vendor: resolvedConfig.vendor,
+    });
+
+    // Read once, before the first await, so a request that registers other storage meanwhile cannot change where
+    // this request's session is read and refreshed.
+    const serverOptions: ServerSessionOptions = getServerSessionOptions();
+
     // ── OAuth callback detection ──────────────────────────────────────────────
     const url: URL = new URL(request.url);
     const hasCallbackParams: boolean = url.searchParams.has('code') && url.searchParams.has('state');
@@ -205,7 +217,7 @@ const thunderIDProxy =
 
     // ── Session resolution ────────────────────────────────────────────────────
     // Step 1: Attempt to get a fully verified (signature + expiry) session.
-    const verifiedSession: SessionTokenPayload | undefined = await getSessionFromRequest(request);
+    const verifiedSession: SessionTokenPayload | undefined = await getSessionFromRequest(request, serverOptions);
 
     // Step 2: If no verified session exists, verify the raw cookie's signature
     // without enforcing expiry. This allows the proxy to recover from an
@@ -219,7 +231,10 @@ const thunderIDProxy =
       const rawToken: string | undefined = getChunkedCookie(request.cookies, SessionManager.getSessionCookieName());
       if (rawToken) {
         try {
-          const decoded: SessionTokenPayload = await SessionManager.verifySessionTokenForRefresh(rawToken);
+          const decoded: SessionTokenPayload = await SessionManager.verifySessionTokenForRefresh(
+            rawToken,
+            serverOptions,
+          );
           if (decoded.refreshToken) {
             expiredSession = decoded;
           }
@@ -254,14 +269,17 @@ const thunderIDProxy =
           baseUrl: resolvedConfig.baseUrl!,
           clientId: resolvedConfig.clientId!,
           clientSecret: resolvedConfig.clientSecret!,
+          serverOptions,
           sessionCookie: resolvedConfig.sessionCookie,
         });
         // Verify the newly minted token so activeSession reflects fresh claims.
-        activeSession = await SessionManager.verifySessionToken(newSessionToken);
+        activeSession = await SessionManager.verifySessionToken(newSessionToken, serverOptions);
         refreshCookieUpdate = {expiry: sessionCookieExpiryTime, token: newSessionToken};
       } catch {
-        // Refresh failed — clear the irrecoverable session.
-        activeSession = undefined;
+        // Refresh failed. With a storage, another instance may have refreshed this session first and
+        // rotated the refresh token, so the cookie's session in storage may already be fresh.
+        // Otherwise the session is irrecoverable and its cookie is cleared.
+        activeSession = serverOptions.storage ? await getSessionFromRequest(request, serverOptions) : undefined;
       }
     }
 

@@ -8,6 +8,8 @@ import {LoggedOutSessions, LogoutRecordStore} from '@thunderid/node';
 const SHARED_KEY: unique symbol = Symbol.for('thunderid.nextjs.loggedOutSessions');
 
 interface Shared {
+  // Whether the application gave the store itself, which a default must not replace.
+  explicit?: boolean;
   sessions: LoggedOutSessions;
   store?: LogoutRecordStore;
 }
@@ -35,8 +37,28 @@ export const getLoggedOutSessions = (): LoggedOutSessions => shared().sessions;
 export const setLogoutRecordStore = (store?: LogoutRecordStore): void => {
   const current: Shared = shared();
 
-  if (store && current.store !== store) {
+  if (!store) {
+    return;
+  }
+
+  // Given by the application even when it is the store already in use, so a default never replaces it.
+  current.explicit = true;
+
+  if (current.store !== store) {
     current.store = store;
     current.sessions = new LoggedOutSessions(store);
+  }
+};
+
+/**
+ * Makes the list use the given store when the application gave none of its own: the storage its sessions are
+ * kept in, so a logout reaches every instance that shares them.
+ */
+export const setDefaultLogoutRecordStore = (store: LogoutRecordStore, vendor?: string): void => {
+  const current: Shared = shared();
+
+  if (!current.explicit && current.store !== store) {
+    current.store = store;
+    current.sessions = new LoggedOutSessions(store, vendor);
   }
 };

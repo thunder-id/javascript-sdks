@@ -40,9 +40,9 @@ const thunderIDContext: ThunderIDContextProps = {
   getStorageManager: vi.fn(() =>
     Promise.resolve({
       getTemporaryData: vi.fn(() => Promise.resolve({})),
-      removeHybridDataParameter: vi.fn(),
+      removeSessionStateDataParameter: vi.fn(),
       removeTemporaryDataParameter: vi.fn(),
-      setHybridDataParameter: vi.fn(),
+      setSessionStateDataParameter: vi.fn(),
       setTemporaryDataParameter: vi.fn(),
     }),
   ),

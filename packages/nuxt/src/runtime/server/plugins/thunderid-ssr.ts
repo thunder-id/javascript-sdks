@@ -1,8 +1,8 @@
 // Copyright 2025 The ThunderID Authors
 // SPDX-License-Identifier: Apache-2.0
 
-import {SessionCookie, VendorConstants} from '@thunderid/node';
-import type {FlowMetadataResponse} from '@thunderid/node';
+import {CategorizedStorage, SessionCookie, VendorConstants, getSessionStorage, getStorageScope} from '@thunderid/node';
+import type {FlowMetadataResponse, StorageConfig} from '@thunderid/node';
 import {getRequestURL, type H3Event} from 'h3';
 import {defineNitroPlugin} from 'nitropack/runtime';
 import NuxtAPIRoutes from '../../constants/NuxtAPIRoutes';
@@ -10,7 +10,10 @@ import type {ThunderIDAuthState, ThunderIDNuxtConfig, ThunderIDSSRData} from '..
 import {createLogger} from '../../utils/log';
 import ThunderIDNuxtClient from '../ThunderIDNuxtClient';
 import loadFlowMeta from '../utils/loadFlowMeta';
+import {fromNitroStorageConfig} from '../utils/nitroStorage';
 import {verifyAndRehydrateSession} from '../utils/serverSession';
+import {getSessionCookieOptions} from '../utils/session';
+import {setServerStorage} from '../utils/serverStorage';
 import {useRuntimeConfig} from '#imports';
 
 const log: ReturnType<typeof createLogger> = createLogger('thunderid-ssr');
@@ -98,19 +101,43 @@ export default defineNitroPlugin((nitro: {hooks: {hook: Function}}) => {
         );
       }
 
+      // With `thunderid.storage`, sessions and sign-ins in progress are kept in those Nitro storage mounts, so
+      // every instance of the application that shares them shares the sessions.
+      const storage: StorageConfig | undefined = fromNitroStorageConfig(privateConfig?.storage);
+      const clientStorage: CategorizedStorage | undefined = storage
+        ? new CategorizedStorage(storage, {
+            scope: getStorageScope(client.getInstanceId(), publicConfig.clientId, publicConfig.applicationId),
+            sessionTtlSeconds: getSessionCookieOptions().maxAge,
+            vendor: publicConfig.vendor,
+          })
+        : undefined;
+
+      setServerStorage(
+        getSessionStorage(storage),
+        storage
+          ? getStorageScope(client.getInstanceId(), publicConfig.clientId, publicConfig.applicationId)
+          : undefined,
+        publicConfig.vendor,
+      );
+
       try {
-        await client.initialize({
-          afterSignInUrl: resolveCallbackUrl(event),
-          afterSignOutUrl: resolveAfterSignOutUrl(event, publicConfig.afterSignOutUrl),
-          baseUrl: publicConfig.baseUrl,
-          clientId: publicConfig.clientId,
-          clientSecret: privateConfig?.clientSecret || undefined,
-          flowSecret: privateConfig?.flowSecret || undefined,
-          endpoints: publicConfig.endpoints,
-          platform: publicConfig.platform,
-          scopes: publicConfig.scopes || ['openid', 'profile'],
-          tokenRequest: publicConfig.tokenRequest,
-        });
+        await client.initialize(
+          {
+            afterSignInUrl: resolveCallbackUrl(event),
+            applicationId: publicConfig.applicationId,
+            afterSignOutUrl: resolveAfterSignOutUrl(event, publicConfig.afterSignOutUrl),
+            baseUrl: publicConfig.baseUrl,
+            clientId: publicConfig.clientId,
+            clientSecret: privateConfig?.clientSecret || undefined,
+            flowSecret: privateConfig?.flowSecret || undefined,
+            endpoints: publicConfig.endpoints,
+            platform: publicConfig.platform,
+            scopes: publicConfig.scopes || ['openid', 'profile'],
+            tokenRequest: publicConfig.tokenRequest,
+            vendor: publicConfig.vendor,
+          },
+          clientStorage,
+        );
       } catch (err) {
         log.error('Failed to initialize ThunderID client:', err);
         return;

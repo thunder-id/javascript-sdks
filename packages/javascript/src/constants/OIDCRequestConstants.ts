@@ -93,7 +93,7 @@ const OIDCRequestConstants: {
          * Used to store the complete URL where the user should be redirected after
          * completing the OIDC logout process.
          */
-        SIGN_OUT_URL: 'sign_out_url',
+        SIGN_OUT_URL: 'sign-out-url',
       },
     },
   },

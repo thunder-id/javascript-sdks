@@ -31,7 +31,8 @@ import {
 import type {ThunderIDNuxtConfig, ThunderIDSessionPayload} from '../types';
 
 // `baseUrl` is optional in the module options, but the server only initializes the client once it has one.
-type ThunderIDNuxtClientConfig = ThunderIDNuxtConfig & Pick<AuthClientConfig, 'baseUrl'>;
+// `storage` names Nitro storage mounts here; the server plugin turns them into the client's storage.
+type ThunderIDNuxtClientConfig = Omit<ThunderIDNuxtConfig, 'storage'> & Pick<AuthClientConfig, 'baseUrl'>;
 
 class ThunderIDNuxtClient extends ThunderIDNodeClient<ThunderIDNuxtClientConfig> {
   private static instance: ThunderIDNuxtClient;
@@ -57,6 +58,8 @@ class ThunderIDNuxtClient extends ThunderIDNodeClient<ThunderIDNuxtClientConfig>
     const authConfig: AuthClientConfig<ThunderIDNuxtConfig> = {
       afterSignInUrl: config.afterSignInUrl!,
       afterSignOutUrl: config.afterSignOutUrl || '/',
+      // Forwarded so the client's keys share the namespace of its storage when it has no client id.
+      applicationId: config.applicationId,
       authorizationDetails: config.authorizationDetails,
       baseUrl: config.baseUrl!,
       clientId: config.clientId!,
@@ -66,6 +69,8 @@ class ThunderIDNuxtClient extends ThunderIDNodeClient<ThunderIDNuxtClientConfig>
       flowSecret: config.flowSecret || undefined,
       scopes: config.scopes || ['openid', 'profile'],
       tokenRequest: config.tokenRequest,
+      // Forwarded so the client's keys share the namespace of its storage.
+      vendor: config.vendor,
     } as AuthClientConfig<ThunderIDNuxtConfig>;
 
     const result: boolean = await super.initialize(authConfig as unknown as ThunderIDNuxtClientConfig, storage);

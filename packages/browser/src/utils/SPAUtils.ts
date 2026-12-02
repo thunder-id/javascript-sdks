@@ -1,7 +1,7 @@
 // Copyright 2026 The ThunderID Authors
 // SPDX-License-Identifier: Apache-2.0
 
-import {OIDCRequestConstants} from '@thunderid/javascript';
+import {OIDCRequestConstants, getStorageKey, getStorageScope} from '@thunderid/javascript';
 import {ERROR, ERROR_DESCRIPTION, SILENT_SIGN_IN_STATE, STATE_QUERY} from '../constants/SPAConstants';
 import {SignOutError} from '../models/SignOutError';
 
@@ -50,10 +50,7 @@ class SPAUtils {
    * @param instanceId - The client instance ID.
    */
   public static setSignOutURL(url: string, clientId: string, instanceId: number): void {
-    sessionStorage.setItem(
-      `${OIDCRequestConstants.SignOut.Storage.StorageKeys.SIGN_OUT_URL}-instance_${instanceId}-${clientId}`,
-      url,
-    );
+    sessionStorage.setItem(SPAUtils.signOutUrlKey(clientId, instanceId), url);
   }
 
   /**
@@ -64,10 +61,14 @@ class SPAUtils {
    * @returns The stored sign-out URL, or an empty string.
    */
   public static getSignOutUrl(clientId: string, instanceId: number): string {
-    return (
-      sessionStorage.getItem(
-        `${OIDCRequestConstants.SignOut.Storage.StorageKeys.SIGN_OUT_URL}-instance_${instanceId}-${clientId}`,
-      ) ?? ''
+    return sessionStorage.getItem(SPAUtils.signOutUrlKey(clientId, instanceId)) ?? '';
+  }
+
+  private static signOutUrlKey(clientId: string, instanceId: number): string {
+    return getStorageKey(
+      undefined,
+      getStorageScope(instanceId, clientId),
+      OIDCRequestConstants.SignOut.Storage.StorageKeys.SIGN_OUT_URL,
     );
   }
 
