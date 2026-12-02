@@ -101,9 +101,12 @@ overrides:
   # crashes, an unbounded-decompression DoS, and a mapHas/filesFilter stack-overflow DoS. Transitive
   # via packages/nuxt's SSR build tooling
   # (`nuxt` > `@nuxt/nitro-server` > `nitropack` > `@vercel/nft` > `@mapbox/node-pre-gyp` > `tar`).
-  # `@mapbox/node-pre-gyp`@latest already depends on `tar: ^7.4.0`, which permits 7.5.21 — this pin
-  # can likely be dropped once nitropack/@vercel/nft's own lockfile entries are refreshed.
-  tar: 7.5.21
+  # Raised from 7.5.21 to 8.0.5 on 2026-12-02 for 13 further high advisories, most of them fixed only
+  # in 8.x (GHSA-7c32-79xj-j3jp needs >=8.0.2, GHSA-ph3c-p786-j4rp >=7.5.24). tar 8 needs Node >=22
+  # and keeps its CommonJS build, so `@mapbox/node-pre-gyp`'s `require('tar')` still loads it.
+  # `@mapbox/node-pre-gyp`@latest (2.0.3) still declares `tar: ^7.4.0`, so drop this pin once it
+  # moves to tar 8.
+  tar: 8.0.5
   # JUSTIFICATION: Fixes GHSA-587h-7wmj-h5pm (2026-10-21), where launch-editor's `fs.existsSync()`
   # existence check can be bypassed on Windows; the 8.x line needs >=8.2.4. Transitive via the
   # vite 8 that pnpm auto-installs for `vitest`'s peer range (`@thunderid/eslint-plugin` >
@@ -112,6 +115,12 @@ overrides:
   # lockfile resolves vite 8 at >=8.2.4 on its own. The 6.x and 7.x lines and launch-editor took
   # their patched releases (6.4.4, 7.3.7, 2.14.2) through a plain `pnpm update`.
   vite@8: 8.2.4
+  # JUSTIFICATION: Fixes GHSA-37g9-w4hg-h9qr (2026-12-02), high; ws needs >=8.23.0. Transitive via
+  # the test tooling (`@thunderid/eslint-plugin` > `@vitest/eslint-plugin` > `vitest` > `jsdom` and
+  # `@vitest/browser` > `ws`). Their ranges (`^8.18.3`, `^8.19.0`) already permit 8.23.1, but
+  # `pnpm update ws --depth Infinity` leaves the chains under `@thunderid/eslint-plugin` at the
+  # locked 8.21.3. Drop the pin once a fresh lockfile resolves ws at >=8.23.0 on its own.
+  ws@8: 8.23.1
 
 auditConfig:
   ignoreGhsas:
@@ -200,3 +209,4 @@ catalog:
 
 minimumReleaseAgeExclude:
   - '@thunderid/*'
+  - tar@8.0.5
