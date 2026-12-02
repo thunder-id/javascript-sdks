@@ -46,9 +46,39 @@ export interface ThunderIDProxyContext {
    * 3. resolvedOptions.defaultRedirect
    * 4. referer (if from same origin)
    * If none are available, falls back to '/'.
+   *
+   * The identity provider's callback (a request with `code` and `state` and a temporary sign-in
+   * cookie) is let through only on the path of `afterSignInUrl`, or `/` when it is unset. When the
+   * callback lands on a protected route, give the proxy the same `afterSignInUrl` as the provider,
+   * through its options or `NEXT_PUBLIC_THUNDERID_AFTER_SIGN_IN_URL`.
    */
   protectRoute: (routeOptions?: {redirect?: string}) => Promise<NextResponse | void>;
 }
+
+const withoutTrailingSlash = (pathname: string): string => pathname.replace(/\/+$/, '') || '/';
+
+/**
+ * Whether `url` is the path the identity provider redirects back to after sign-in: the path of
+ * `afterSignInUrl`, or the app's root when it is unset, which is the redirect URI the client derives
+ * from the request's origin in that case.
+ *
+ * @param url - The request URL.
+ * @param afterSignInUrl - The configured `afterSignInUrl`, absolute or relative to the request.
+ * @returns `true` when the request path is the callback path.
+ */
+export const isOAuthCallbackPath = (url: URL, afterSignInUrl?: string): boolean => {
+  let callbackPath = '/';
+
+  if (afterSignInUrl) {
+    try {
+      callbackPath = new URL(afterSignInUrl, url).pathname;
+    } catch {
+      return false;
+    }
+  }
+
+  return withoutTrailingSlash(url.pathname) === withoutTrailingSlash(callbackPath);
+};
 
 type ThunderIDProxyHandler = (
   thunderid: ThunderIDProxyContext,
@@ -200,8 +230,13 @@ const thunderIDProxy =
     const url: URL = new URL(request.url);
     const hasCallbackParams: boolean = url.searchParams.has('code') && url.searchParams.has('state');
 
+    // The callback lands on the path of `afterSignInUrl`, so the exemption below applies only there.
     let isValidOAuthCallback = false;
-    if (hasCallbackParams && !url.searchParams.has('error')) {
+    if (
+      hasCallbackParams &&
+      !url.searchParams.has('error') &&
+      isOAuthCallbackPath(url, resolvedConfig.afterSignInUrl)
+    ) {
       const tempSessionToken: string | undefined = request.cookies.get(
         SessionManager.getTempSessionCookieName(),
       )?.value;
