@@ -1,6 +1,6 @@
 {
   "name": "@thunderid/nuxt",
-  "version": "1.27.0",
+  "version": "1.28.0",
   "description": "Nuxt SDK for ThunderID",
   "keywords": [
     "thunderid",

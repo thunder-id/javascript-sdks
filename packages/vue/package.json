@@ -1,6 +1,6 @@
 {
   "name": "@thunderid/vue",
-  "version": "1.28.0",
+  "version": "1.29.0",
   "description": "Vue SDK for ThunderID",
   "keywords": [
     "thunderid",

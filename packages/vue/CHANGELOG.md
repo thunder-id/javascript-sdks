@@ -1,3 +1,12 @@
+## 1.29.0
+
+### 🚀 Features
+
+- Let server-side SDKs keep sessions in a pluggable storage such as Redis by @brionmario in
+  https://github.com/thunder-id/javascript-sdks/pull/198
+
+**Full Changelog**: https://github.com/thunder-id/javascript-sdks/compare/sdk/vue/v1.28.0...sdk/vue/v1.29.0
+
 ## 1.28.0
 
 ### ✨ Improvements

@@ -1,3 +1,12 @@
+## 1.30.0
+
+### 🚀 Features
+
+- Let server-side SDKs keep sessions in a pluggable storage such as Redis by @brionmario in
+  https://github.com/thunder-id/javascript-sdks/pull/198
+
+**Full Changelog**: https://github.com/thunder-id/javascript-sdks/compare/sdk/browser/v1.29.0...sdk/browser/v1.30.0
+
 ## 1.29.0
 
 ### ✨ Improvements

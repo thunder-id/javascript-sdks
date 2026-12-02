@@ -1,3 +1,12 @@
+## 1.28.0
+
+### 🚀 Features
+
+- Let server-side SDKs keep sessions in a pluggable storage such as Redis by @brionmario in
+  https://github.com/thunder-id/javascript-sdks/pull/198
+
+**Full Changelog**: https://github.com/thunder-id/javascript-sdks/compare/sdk/nuxt/v1.27.0...sdk/nuxt/v1.28.0
+
 ## 1.27.0
 
 ### ✨ Improvements
