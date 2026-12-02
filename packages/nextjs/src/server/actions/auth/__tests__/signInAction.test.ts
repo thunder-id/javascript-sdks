@@ -20,13 +20,18 @@ vi.mock('../../../../utils/SessionManager', () => ({
 }));
 
 describe('signInAction', () => {
-  let client: {signIn: Mock};
+  let client: {getAuthorizeRequestUrl: Mock; signIn: Mock};
+  let cookieStore: {get: Mock; getAll: Mock; set: Mock};
 
   beforeEach(() => {
     vi.resetAllMocks();
-    client = {signIn: vi.fn()};
+    client = {
+      getAuthorizeRequestUrl: vi.fn().mockResolvedValue('https://idp.example.com/oauth2/authorize'),
+      signIn: vi.fn(),
+    };
     (getClient as unknown as Mock).mockReturnValue(client);
-    (cookies as unknown as Mock).mockResolvedValue({get: vi.fn(), getAll: vi.fn(() => []), set: vi.fn()});
+    cookieStore = {get: vi.fn(), getAll: vi.fn(() => []), set: vi.fn()};
+    (cookies as unknown as Mock).mockResolvedValue(cookieStore);
     (SessionManager.createTempSession as unknown as Mock).mockResolvedValue('temp-token');
   });
 
@@ -46,5 +51,30 @@ describe('signInAction', () => {
     const result = await signInAction({executionId: 'e-1'}, {});
 
     expect(result).toEqual({error: 'offline', success: false});
+  });
+
+  describe('a redirect sign-in', () => {
+    it('starts a new session for a recent sign-in, and sends only max_age and prompt', async () => {
+      (SessionManager.getTempSessionCookieName as unknown as Mock).mockReturnValue('temp');
+      cookieStore['getAll'].mockReturnValue([{name: 'session', value: 'signed-in-token'}]);
+
+      const result = await signInAction({login_hint: 'x', max_age: 180, prompt: 'login'}, {});
+
+      expect(SessionManager.createTempSession).toHaveBeenCalledTimes(1);
+      expect(cookieStore['set']).toHaveBeenCalledWith('temp', 'temp-token', undefined);
+      const [params, sessionId] = client['getAuthorizeRequestUrl'].mock.calls[0];
+      expect(params).toEqual({max_age: '180', prompt: 'login'});
+      expect(sessionId).toBe((SessionManager.createTempSession as unknown as Mock).mock.calls[0][0]);
+      expect(result).toEqual({data: {signInUrl: 'https://idp.example.com/oauth2/authorize'}, success: true});
+    });
+
+    it('starts the embedded flow for a payload that names the flow type', async () => {
+      client['signIn'].mockResolvedValue({executionId: 'e-1', flowStatus: 'INCOMPLETE'});
+
+      await signInAction({flowType: 'AUTHENTICATION'}, {});
+
+      expect(client['signIn']).toHaveBeenCalled();
+      expect(client['getAuthorizeRequestUrl']).not.toHaveBeenCalled();
+    });
   });
 });
