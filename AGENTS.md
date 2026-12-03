@@ -140,6 +140,35 @@ Every pull request carries one label that says what kind of change it is. The `ð
 - Prefer editing or re-exporting an existing util over duplicating a helper across packages (see hierarchy
   above).
 
+## Security rules
+
+The [SDK threat model](https://github.com/thunder-id/thunderid/blob/main/docs-internals/sdk-development/threat-model.md)
+sets the security floor. These rules apply it to code in this repository.
+
+Server actions (`'use server'`), Nuxt/Nitro routes, Express middleware and BFF handlers are public endpoints.
+Anyone can call them with any arguments, whatever their TypeScript signature says.
+
+- Take only the data the operation needs from the caller: a flow payload, an ID, form values. Never take a
+  URL, endpoint, base URL, secret, header map, fetch or request config, session ID or user ID from the
+  caller. Resolve them from the server configuration or the sealed session cookie.
+- Don't pass caller objects through to a lower layer (`client.signIn(payload, request)`, `{...body}`). Pick
+  the fields the operation needs explicitly.
+- Never create a session, set a user, or make an authorisation decision from a JWT that has only been
+  decoded. Verify its signature, `iss`, `aud` and `exp` against the JWKS first. `decodeJwtToken` is for
+  display only.
+- A check that skips authentication (a callback pass-through, a public path) must rest on something a
+  caller can't supply: an exact path match plus a verified `state`. Query parameters, and cookies any
+  visitor can obtain, don't count.
+- Credentials (access token, Flow Secret, client secret, session handle) go only to the configured base
+  URL's origin or an explicit allowlist. Check any per-call `url` override against it before attaching a
+  credential. Requests that carry credentials don't follow redirects.
+- A security-relevant configuration option is enforced in code and covered by a test. If it isn't, remove
+  it rather than leave it documented.
+- Any URL that comes from the server, a flow response, the query string or storage gets an `http:`/`https:`
+  check before it is navigated to, opened with `window.open` or rendered as an `href`.
+- Every server action, route and middleware has a test that calls it as an attacker would (extra arguments,
+  forged fields, missing or foreign cookies) and asserts the input is ignored or refused.
+
 ## File layout
 
 ```
