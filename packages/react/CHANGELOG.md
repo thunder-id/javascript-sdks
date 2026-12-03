@@ -1,3 +1,9 @@
+## 1.32.1
+
+No changes to this SDK since sdk/react/v1.32.0.
+
+**Full Changelog**: https://github.com/thunder-id/javascript-sdks/compare/sdk/react/v1.32.0...sdk/react/v1.32.1
+
 ## 1.32.0
 
 ### 🚀 Features

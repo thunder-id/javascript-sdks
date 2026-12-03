@@ -1,3 +1,12 @@
+## 1.28.1
+
+### 🐛 Bug Fixes
+
+- Take the embedded sign-in flow endpoint from the server configuration by @brionmario in
+  https://github.com/thunder-id/javascript-sdks/pull/200
+
+**Full Changelog**: https://github.com/thunder-id/javascript-sdks/compare/sdk/nuxt/v1.28.0...sdk/nuxt/v1.28.1
+
 ## 1.28.0
 
 ### 🚀 Features

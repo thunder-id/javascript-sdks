@@ -1,3 +1,9 @@
+## 1.30.1
+
+No changes to this SDK since sdk/browser/v1.30.0.
+
+**Full Changelog**: https://github.com/thunder-id/javascript-sdks/compare/sdk/browser/v1.30.0...sdk/browser/v1.30.1
+
 ## 1.30.0
 
 ### 🚀 Features

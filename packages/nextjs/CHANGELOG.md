@@ -1,3 +1,14 @@
+## 1.28.1
+
+### 🐛 Bug Fixes
+
+- Take the embedded sign-in flow endpoint from the server configuration by @brionmario in
+  https://github.com/thunder-id/javascript-sdks/pull/200
+- Let the OAuth callback through protectRoute only on its own path by @brionmario in
+  https://github.com/thunder-id/javascript-sdks/pull/201
+
+**Full Changelog**: https://github.com/thunder-id/javascript-sdks/compare/sdk/nextjs/v1.28.0...sdk/nextjs/v1.28.1
+
 ## 1.28.0
 
 ### 🚀 Features

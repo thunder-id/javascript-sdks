@@ -1,3 +1,10 @@
+## 1.27.1
+
+No changes to this SDK since sdk/tanstack-router/v1.27.0.
+
+**Full Changelog**:
+https://github.com/thunder-id/javascript-sdks/compare/sdk/tanstack-router/v1.27.0...sdk/tanstack-router/v1.27.1
+
 ## 1.27.0
 
 ### 🚀 Features

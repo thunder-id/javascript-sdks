@@ -1,3 +1,10 @@
+## 1.31.1
+
+No changes to this SDK since sdk/javascript/v1.31.0.
+
+**Full Changelog**:
+https://github.com/thunder-id/javascript-sdks/compare/sdk/javascript/v1.31.0...sdk/javascript/v1.31.1
+
 ## 1.31.0
 
 ### 🚀 Features
