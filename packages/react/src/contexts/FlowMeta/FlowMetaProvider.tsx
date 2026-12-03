@@ -95,9 +95,16 @@ const FlowMetaProvider: FC<PropsWithChildren<FlowMetaProviderProps>> = ({
           return (await fetchMeta({applicationId, language})) ?? null;
         }
 
+        const flowMetaUrl: string | undefined = resolveResourceEndpoint('flowMeta', {endpoints});
+
+        // Without a base URL or a flow metadata URL there is no ThunderID metadata endpoint to call.
+        if (!baseUrl && !flowMetaUrl) {
+          return null;
+        }
+
         return await getFlowMeta({
           baseUrl,
-          url: resolveResourceEndpoint('flowMeta', {endpoints}),
+          url: flowMetaUrl,
           ...(applicationId ? {id: applicationId, type: FlowMetaType.App} : {}),
           ...(namespace ? {namespace} : {}),
           language,

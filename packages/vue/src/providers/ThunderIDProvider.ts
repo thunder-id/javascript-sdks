@@ -63,7 +63,7 @@ interface ThunderIDProviderProps {
   afterSignInUrl: string | undefined;
   afterSignOutUrl: string | undefined;
   applicationId: string | undefined;
-  baseUrl: string;
+  baseUrl: string | undefined;
   clientId: string;
   endpoints: ThunderIDVueConfig['endpoints'];
   http: {fetcher?: ApiFetcher} | undefined;
@@ -127,7 +127,7 @@ const ThunderIDProvider: Component = defineComponent({
     },
     /** The base URL of the ThunderID tenant. */
     baseUrl: {
-      required: true,
+      default: undefined,
       type: String,
     },
     /** The OAuth2 client ID. */
