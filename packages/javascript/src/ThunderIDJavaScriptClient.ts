@@ -733,8 +733,9 @@ class ThunderIDJavaScriptClient<T = Config> implements ThunderIDClient<T> {
           } else {
             throw new ThunderIDAuthException(
               'JS-AUTH_CORE-GOPMD-HE01',
-              'Invalid well-known response',
-              'The well known endpoint response has been failed with an error.',
+              'Discovery failed',
+              `The discovery document at ${resolvedWellKnownEndpoint} could not be read, and no \`baseUrl\` is ` +
+                'configured to derive the endpoints from.',
             );
           }
         }
@@ -751,8 +752,9 @@ class ThunderIDJavaScriptClient<T = Config> implements ThunderIDClient<T> {
       } else {
         throw new ThunderIDAuthException(
           'JS-AUTH_CORE-GOPMD-HE01',
-          'Invalid well-known response',
-          'The well known endpoint response has been failed with an error.',
+          'Discovery failed',
+          `The discovery document at ${resolvedWellKnownEndpoint} could not be read, and no \`baseUrl\` is ` +
+            'configured to derive the endpoints from.',
         );
       }
     } else if (baseUrl) {
@@ -766,6 +768,15 @@ class ThunderIDJavaScriptClient<T = Config> implements ThunderIDClient<T> {
         );
       }
     } else {
+      // Neither a discovery document nor a base URL: every endpoint has to be configured explicitly.
+      if (!endpoints || Object.keys(endpoints).length === 0) {
+        throw new ThunderIDAuthException(
+          'JS-AUTH_CORE-GOPMD-NF01',
+          'No provider configured',
+          'Set `baseUrl`, or `endpoints.wellKnown` to the discovery document of the OpenID Connect provider.',
+        );
+      }
+
       await this.storageManager.setOIDCProviderMetaData(await this.authHelper.resolveEndpointsExplicitly());
     }
 

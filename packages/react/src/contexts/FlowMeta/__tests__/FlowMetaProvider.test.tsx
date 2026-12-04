@@ -66,6 +66,15 @@ describe('FlowMetaProvider', () => {
     expect(getFlowMeta).toHaveBeenCalledWith(expect.objectContaining({id: 'app-1', language: 'en-GB'}));
   });
 
+  it('sends no request when there is neither a base URL nor a flow metadata URL', async () => {
+    render(renderProvider({baseUrl: undefined, endpoints: {}, isInitialized: true}));
+
+    await waitFor(() => expect(latest?.isLoading).toBe(false));
+    expect(getFlowMeta).not.toHaveBeenCalled();
+    expect(latest?.meta).toBeNull();
+    expect(latest?.error).toBeNull();
+  });
+
   it('waits for ThunderID to initialize when there is no application', async () => {
     const {rerender} = render(renderProvider({isInitialized: false}));
     expect(getFlowMeta).not.toHaveBeenCalled();

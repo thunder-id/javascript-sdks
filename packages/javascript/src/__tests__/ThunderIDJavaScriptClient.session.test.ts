@@ -326,6 +326,43 @@ describe('ThunderIDJavaScriptClient', () => {
       expect(error.message).not.toContain('https://other.example');
     });
 
+    it('takes the endpoints from endpoints.wellKnown when no baseUrl is set', async () => {
+      const client = await newClient(
+        {baseUrl: undefined, endpoints: {wellKnown: 'https://example.com/.well-known/openid-configuration'}},
+        false,
+      );
+      const fetchMock = vi.fn().mockResolvedValue(jsonResponse(OIDC_META));
+      vi.stubGlobal('fetch', fetchMock);
+
+      await expect(client.getDiscoveryResponse()).resolves.toMatchObject({token_endpoint: OIDC_META.token_endpoint});
+      expect(fetchMock).toHaveBeenCalledWith('https://example.com/.well-known/openid-configuration');
+    });
+
+    it('names both settings when neither baseUrl nor endpoints.wellKnown is set', async () => {
+      const client = await newClient({baseUrl: undefined}, false);
+      const fetchMock = vi.fn();
+      vi.stubGlobal('fetch', fetchMock);
+
+      await expect(client.getDiscoveryResponse()).rejects.toMatchObject({
+        code: 'JS-AUTH_CORE-GOPMD-NF01',
+        message: expect.stringMatching(/baseUrl.*endpoints\.wellKnown/),
+      });
+      expect(fetchMock).not.toHaveBeenCalled();
+    });
+
+    it('names the discovery URL when it cannot be read and there is no baseUrl to fall back to', async () => {
+      const client = await newClient(
+        {baseUrl: undefined, endpoints: {wellKnown: 'https://example.com/.well-known/openid-configuration'}},
+        false,
+      );
+      vi.stubGlobal('fetch', vi.fn().mockResolvedValue(jsonResponse({}, false, 404)));
+
+      await expect(client.getDiscoveryResponse()).rejects.toMatchObject({
+        code: 'JS-AUTH_CORE-GOPMD-HE01',
+        message: expect.stringContaining('https://example.com/.well-known/openid-configuration'),
+      });
+    });
+
     it('getDiscoveryResponse() does not fetch the document again once loaded', async () => {
       const client = await newClient();
       const fetchMock = vi.fn();

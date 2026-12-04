@@ -21,7 +21,10 @@ const i18n = {
   setLanguage: vi.fn(),
 };
 
-const mountProvider = (props: Record<string, unknown> = {}): {context: () => FlowMetaContextValue} => {
+const mountProvider = (
+  props: Record<string, unknown> = {},
+  thunderID: Record<string, unknown> = {applicationId: 'app-1', baseUrl: 'https://idp.example.com'},
+): {context: () => FlowMetaContextValue} => {
   let context: FlowMetaContextValue | undefined;
 
   const Probe = defineComponent({
@@ -35,7 +38,7 @@ const mountProvider = (props: Record<string, unknown> = {}): {context: () => Flo
     global: {
       provide: {
         [I18N_KEY as symbol]: i18n,
-        [THUNDERID_KEY as symbol]: {applicationId: 'app-1', baseUrl: 'https://idp.example.com'},
+        [THUNDERID_KEY as symbol]: thunderID,
       },
     },
     props: {enabled: true, ...props},
@@ -62,6 +65,15 @@ describe('FlowMetaProvider', () => {
     expect(context().meta.value).toBeNull();
     expect(context().error.value).toBeNull();
     expect(context().isLoading.value).toBe(false);
+  });
+
+  it('sends no request when there is neither a base URL nor a flow metadata URL', async () => {
+    const {context} = mountProvider({}, {});
+    await flushPromises();
+
+    expect(getFlowMeta).not.toHaveBeenCalled();
+    expect(context().meta.value).toBeNull();
+    expect(context().error.value).toBeNull();
   });
 
   it('still switches the language when the server has no flow metadata endpoint', async () => {
