@@ -39,6 +39,13 @@ by saying why they are not needed.
 - [Prune npm Overrides](.agent/skills/prune-npm-overrides/SKILL.md) — Audit the pnpm overrides this repo
   already carries and remove the ones upstream has since fixed. Use when asked to check, clean up, or prune
   the overrides in `pnpm-workspace.yaml`, or when an override's tracking issue comes up for review.
+- [Handle a Security Report](.agent/skills/handle-security-report/SKILL.md) — Take a vulnerability from report
+  to published advisory without disclosing it early: where to file, fixing in a private fork, the advisory's
+  title and fields, and publishing. Use when a vulnerability report arrives, when you find one, or when
+  writing a security advisory.
+- [SDK Security Review](.agent/skills/sdk-security-review/SKILL.md) — Review the changes since the last release
+  for security problems. Use before cutting a release or when asked for a security review of a branch or
+  pull request.
 
 ## Build & test
 
