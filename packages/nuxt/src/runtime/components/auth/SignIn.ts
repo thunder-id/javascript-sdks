@@ -19,9 +19,11 @@ import {
   type EmbeddedSignInFlowResponse,
   EmbeddedSignInFlowStatus,
   EmbeddedSignInFlowType,
+  type FieldError,
   type FlowMetadataResponse,
   isFlowExpiredError,
   replaceLocation,
+  resolveFieldErrorMessage,
 } from '@thunderid/browser';
 import {
   BaseSignIn,
@@ -84,6 +86,12 @@ export interface SignInRenderProps {
   additionalData?: Record<string, any>;
   components: EmbeddedFlowComponent[];
   error: Error | null;
+  /**
+   * Server-side field-level validation errors from the most recent flow response, one message per field
+   * (first error wins). Empty when no validation failures are active. Show them alongside your own
+   * client-side validation errors.
+   */
+  fieldErrors: Record<string, string>;
   /**
    * The countdown that sends the user back to the application once the flow expires. Set only with
    * `afterFlowExpiredUrl` and while the flow is expired.
@@ -192,6 +200,8 @@ const SignIn: Component = defineComponent({
     const flowError: ComputedRef<Error | null> = computed(() =>
       flowErrorSource.value === null ? null : resolveFlowError(flowErrorSource.value, t),
     );
+    // Field errors the server returned for the last submission, for the form to show.
+    const serverFieldErrors: Ref<FieldError[] | null> = shallowRef(null);
     const isSubmitting: Ref<boolean> = ref(false);
     const isTimeoutDisabled: Ref<boolean> = ref(false);
     const passkeyState: Ref<PasskeyState> = ref({
@@ -435,6 +445,8 @@ const SignIn: Component = defineComponent({
       const urlParams: UrlParams = getUrlParams();
 
       oauthCodeProcessedFlag.value = false;
+      // A new flow does not inherit the previous flow's field errors.
+      serverFieldErrors.value = null;
 
       // Restore any challenge token persisted before an OAuth redirect.
       if (import.meta.client) {
@@ -627,6 +639,7 @@ const SignIn: Component = defineComponent({
       try {
         isSubmitting.value = true;
         flowErrorSource.value = null;
+        serverFieldErrors.value = null;
 
         const response: EmbeddedSignInFlowResponse = (await signIn({
           executionId: effectiveExecutionId,
@@ -705,6 +718,12 @@ const SignIn: Component = defineComponent({
           isFlowInitialized.value = true;
           flowExpiryStep.value = {expiresIn: response.expiresIn};
           cleanupFlowUrlParams();
+
+          // The server refused one or more inputs: the same step comes back with a message per field.
+          const responseFieldErrors: FieldError[] | undefined = response.data?.fieldErrors;
+          if (responseFieldErrors && responseFieldErrors.length > 0) {
+            serverFieldErrors.value = responseFieldErrors;
+          }
 
           if ((response as any)?.error) {
             flowErrorSource.value = response;
@@ -888,10 +907,21 @@ const SignIn: Component = defineComponent({
 
       // Scoped slot / render props pattern
       if (slots['default']) {
+        // No prototype, so an identifier such as `constructor` still gets its own entry.
+        const fieldErrors: Record<string, string> = Object.create(null) as Record<string, string>;
+        (serverFieldErrors.value ?? []).forEach((fieldError: FieldError) => {
+          if (!(fieldError.identifier in fieldErrors)) {
+            fieldErrors[fieldError.identifier] = resolveFieldErrorMessage(fieldError.message, {
+              meta: flowMeta.value,
+              t,
+            });
+          }
+        });
         const renderProps: SignInRenderProps = {
           additionalData: additionalData.value,
           components: components.value,
           error: flowError.value,
+          fieldErrors,
           flowExpiryRedirect: flowExpiryRedirect.value,
           initialize: initializeFlow,
           isFlowExpired: isFlowExpired.value,
@@ -920,6 +950,7 @@ const SignIn: Component = defineComponent({
         onError: (err: Error) => emit('error', err),
         onRestart: restartsInPlace.value ? restartFlow : undefined,
         onSubmit: handleSubmit,
+        serverFieldErrors: serverFieldErrors.value,
         size: props.size,
         variant: props.variant,
       });

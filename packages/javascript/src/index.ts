@@ -1273,6 +1273,7 @@ export {default as mapSelectPageError} from './utils/mapSelectPageError';
 export type {SelectPageErrorResult} from './utils/mapSelectPageError';
 export {default as resolveMeta} from './utils/resolveMeta';
 export {default as resolveFlowTemplateLiterals} from './utils/resolveFlowTemplateLiterals';
+export {default as resolveFieldErrorMessage} from './utils/resolveFieldErrorMessage';
 export {default as parseKeyValuePairs} from './utils/parseKeyValuePairs';
 export {default as countryCodeToFlagEmoji} from './utils/countryCodeToFlagEmoji';
 export {default as resolveLocaleDisplayName} from './utils/resolveLocaleDisplayName';

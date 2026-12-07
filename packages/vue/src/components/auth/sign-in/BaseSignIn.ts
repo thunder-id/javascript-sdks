@@ -7,6 +7,7 @@ import {
   EmbeddedFlowComponent,
   FieldError,
   FlowMetadataResponse,
+  resolveFieldErrorMessage,
 } from '@thunderid/browser';
 import {
   type ComputedRef,
@@ -100,6 +101,23 @@ const extractFormFields = (flowComponents: EmbeddedFlowComponent[]): FieldDefini
   };
   process(flowComponents);
   return fields;
+};
+
+// Phone and OTP inputs also keep their values in the form state, but have no field checks here.
+const extractPhoneAndOtpInputNames = (flowComponents: EmbeddedFlowComponent[]): string[] => {
+  const names: string[] = [];
+  const process = (comps: EmbeddedFlowComponent[]): void => {
+    comps.forEach((c: EmbeddedFlowComponent) => {
+      if ((c.type === 'PHONE_INPUT' || c.type === 'OTP_INPUT') && c.ref) {
+        names.push(c.ref);
+      }
+      if (c.components) {
+        process(c.components);
+      }
+    });
+  };
+  process(flowComponents);
+  return names;
 };
 
 /**
@@ -216,15 +234,27 @@ const BaseSignIn: Component = defineComponent({
     const touchedFields: Ref<Record<string, boolean>> = ref({});
     const serverFormErrors: Ref<Record<string, string>> = ref({});
 
-    // Reset form state when components change (new flow step)
+    // Reset form state when components change (new flow step). A step the server sends back with field
+    // errors keeps what the user typed, so they can correct the refused input rather than start over.
     watch(
       () => props.components,
       (newComponents: EmbeddedFlowComponent[]) => {
         const fields: FieldDefinition[] = extractFormFields(newComponents || []);
+        const keepValues: boolean = (props.serverFieldErrors?.length ?? 0) > 0;
         const freshValues: Record<string, string> = {...props.initialValues};
         fields.forEach((f: FieldDefinition) => {
-          freshValues[f.name] = props.initialValues[f.name] ?? '';
+          freshValues[f.name] =
+            keepValues && Object.hasOwn(formValues.value, f.name)
+              ? formValues.value[f.name]
+              : (props.initialValues[f.name] ?? '');
         });
+        if (keepValues) {
+          extractPhoneAndOtpInputNames(newComponents || []).forEach((name: string) => {
+            if (Object.hasOwn(formValues.value, name)) {
+              freshValues[name] = formValues.value[name];
+            }
+          });
+        }
         formValues.value = freshValues;
         touchedFields.value = {};
         serverFormErrors.value = {};
@@ -244,7 +274,8 @@ const BaseSignIn: Component = defineComponent({
     watch(
       () => props.serverFieldErrors,
       (fieldErrors: FieldError[] | null) => {
-        const errors: Record<string, string> = {};
+        // No prototype, so an identifier such as `constructor` still gets its own entry.
+        const errors: Record<string, string> = Object.create(null) as Record<string, string>;
         const touched: Record<string, boolean> = {};
         (fieldErrors ?? []).forEach((fieldError: FieldError) => {
           if (!(fieldError.identifier in errors)) {
@@ -263,7 +294,14 @@ const BaseSignIn: Component = defineComponent({
     // Field errors for the current values; `onlyTouched` limits required checks to touched fields
     const collectFormErrors = (onlyTouched: boolean): Record<string, string> => {
       const fields: FieldDefinition[] = extractFormFields(props.components || []);
-      const errors: Record<string, string> = {...serverFormErrors.value};
+      const errors: Record<string, string> = Object.create(null) as Record<string, string>;
+      // Server messages stay raw in state and are translated here, so they follow a language change.
+      Object.entries(serverFormErrors.value).forEach(([name, message]: [string, string]) => {
+        errors[name] = resolveFieldErrorMessage(message, {
+          meta: (metaRef as Ref<FlowMetadataResponse | null>).value,
+          t,
+        });
+      });
       fields.forEach((field: FieldDefinition) => {
         const value: string = formValues.value[field.name] || '';
         const isTouched: boolean = !onlyTouched || touchedFields.value[field.name] || false;
