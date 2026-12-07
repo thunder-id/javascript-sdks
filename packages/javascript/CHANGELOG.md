@@ -1,3 +1,15 @@
+## 1.32.0
+
+### ✨ Improvements
+
+- Add organizationUnits.switch, and follow a switch made in another tab by @brionmario in
+  https://github.com/thunder-id/javascript-sdks/pull/176
+- Make baseUrl optional when the discovery URL is configured by @brionmario in
+  https://github.com/thunder-id/javascript-sdks/pull/205
+
+**Full Changelog**:
+https://github.com/thunder-id/javascript-sdks/compare/sdk/javascript/v1.31.1...sdk/javascript/v1.32.0
+
 ## 1.31.1
 
 No changes to this SDK since sdk/javascript/v1.31.0.

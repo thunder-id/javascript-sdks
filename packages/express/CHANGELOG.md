@@ -1,3 +1,9 @@
+## 1.26.0
+
+No changes to this SDK since sdk/express/v1.25.1.
+
+**Full Changelog**: https://github.com/thunder-id/javascript-sdks/compare/sdk/express/v1.25.1...sdk/express/v1.26.0
+
 ## 1.25.1
 
 No changes to this SDK since sdk/express/v1.25.0.

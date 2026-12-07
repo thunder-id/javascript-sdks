@@ -1,3 +1,12 @@
+## 1.33.0
+
+### ✨ Improvements
+
+- Make baseUrl optional when the discovery URL is configured by @brionmario in
+  https://github.com/thunder-id/javascript-sdks/pull/205
+
+**Full Changelog**: https://github.com/thunder-id/javascript-sdks/compare/sdk/react/v1.32.1...sdk/react/v1.33.0
+
 ## 1.32.1
 
 No changes to this SDK since sdk/react/v1.32.0.

@@ -1,3 +1,9 @@
+## 1.29.0
+
+No changes to this SDK since sdk/nextjs/v1.28.1.
+
+**Full Changelog**: https://github.com/thunder-id/javascript-sdks/compare/sdk/nextjs/v1.28.1...sdk/nextjs/v1.29.0
+
 ## 1.28.1
 
 ### 🐛 Bug Fixes

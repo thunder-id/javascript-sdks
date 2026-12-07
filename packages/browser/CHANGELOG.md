@@ -1,3 +1,12 @@
+## 1.31.0
+
+### ✨ Improvements
+
+- Add organizationUnits.switch, and follow a switch made in another tab by @brionmario in
+  https://github.com/thunder-id/javascript-sdks/pull/176
+
+**Full Changelog**: https://github.com/thunder-id/javascript-sdks/compare/sdk/browser/v1.30.1...sdk/browser/v1.31.0
+
 ## 1.30.1
 
 No changes to this SDK since sdk/browser/v1.30.0.

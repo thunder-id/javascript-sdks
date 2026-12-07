@@ -1,3 +1,12 @@
+## 1.30.0
+
+### ✨ Improvements
+
+- Make baseUrl optional when the discovery URL is configured by @brionmario in
+  https://github.com/thunder-id/javascript-sdks/pull/205
+
+**Full Changelog**: https://github.com/thunder-id/javascript-sdks/compare/sdk/vue/v1.29.1...sdk/vue/v1.30.0
+
 ## 1.29.1
 
 No changes to this SDK since sdk/vue/v1.29.0.
