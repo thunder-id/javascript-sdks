@@ -1,4 +1,4 @@
-![ThunderID Node.js SDK](https://raw.githubusercontent.com/thunder-id/thunderid/refs/heads/main/docs/static/assets/images/readme/repo-banner-node-sdk.png)
+![ThunderID Node.js SDK](https://raw.githubusercontent.com/thunder-id/javascript-sdks/main/.github/assets/banners/node.png)
 
 Node.js runtime SDK for ThunderID. Provides authentication and session management for server-side Node.js applications.
 
@@ -15,6 +15,22 @@ pnpm add @thunderid/node
 ```bash
 yarn add @thunderid/node
 ```
+
+## Quickstart
+
+Follow the [Node.js quickstart](https://thunderid.dev/docs/next/getting-started/connect-your-application/node/) to add
+sign-in to an application. The
+[quickstart sample](https://github.com/thunder-id/samples/tree/main/quickstarts/quickstart-node) is the finished result.
+
+## APIs
+
+See the [Node.js SDK API reference](https://thunderid.dev/docs/next/sdks-and-tools/node/overview/).
+
+## Contributing
+
+See the [Contributing Guide](https://thunderid.dev/community/overview) for the ways to contribute, and
+[Contributing Code](https://thunderid.dev/community/contributing/contributing-code/prerequisites/) for the prerequisites
+and the development setup.
 
 ## License
 

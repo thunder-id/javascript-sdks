@@ -1,4 +1,4 @@
-![ThunderID JavaScript SDKs](https://raw.githubusercontent.com/thunder-id/thunderid/refs/heads/main/docs/static/assets/images/readme/repo-banner-javascript-sdks.png)
+![ThunderID JavaScript SDKs](https://raw.githubusercontent.com/thunder-id/javascript-sdks/main/.github/assets/banners/repo-banner.png)
 
 JavaScript SDKs for ThunderID. Provides authentication and user management for browser, Node.js, and framework-based web applications.
 

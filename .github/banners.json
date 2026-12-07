@@ -1,0 +1,110 @@
+{
+  "banners": [
+    {
+      "name": "repo",
+      "file": "repo-banner.png",
+      "alt": "ThunderID JavaScript SDKs",
+      "eyebrow": "Official SDKs",
+      "title": "JavaScript <accent>SDKs</accent>",
+      "desc": "Developer resources for building JavaScript-based applications with ThunderID.",
+      "logo": "javascript",
+      "orbit": [
+        "react",
+        "nextjs",
+        "vue",
+        "nuxt",
+        "node",
+        "express",
+        "browser"
+      ]
+    },
+    {
+      "name": "packages/better-auth",
+      "alt": "ThunderID Better Auth integration",
+      "eyebrow": "Official integration",
+      "title": "Better Auth <accent>Integration</accent>",
+      "desc": "ThunderID for Better Auth developers. A typed provider helper for the Generic OAuth plugin, with no protocol logic to keep in sync.",
+      "logo": "better-auth"
+    },
+    {
+      "name": "packages/browser",
+      "alt": "ThunderID Browser SDK",
+      "eyebrow": "Official SDK",
+      "title": "Browser <accent>SDK</accent>",
+      "desc": "ThunderID for browser developers. Drop-in identity management for modern web apps, secure by default with zero backend required.",
+      "logo": "browser"
+    },
+    {
+      "name": "packages/express",
+      "alt": "ThunderID Express SDK",
+      "eyebrow": "Official SDK",
+      "title": "Express <accent>SDK</accent>",
+      "desc": "ThunderID for Express developers. Protect your routes and manage user sessions with simple, composable middleware.",
+      "logo": "express"
+    },
+    {
+      "name": "packages/javascript",
+      "alt": "ThunderID JavaScript SDK",
+      "eyebrow": "Official SDK",
+      "title": "JavaScript <accent>SDK</accent>",
+      "desc": "ThunderID for JavaScript developers. Framework-agnostic identity management that is tree-shakeable and ESM-first.",
+      "logo": "javascript"
+    },
+    {
+      "name": "packages/nextjs",
+      "alt": "ThunderID Next.js SDK",
+      "eyebrow": "Official SDK",
+      "title": "Next.js <accent>SDK</accent>",
+      "desc": "ThunderID for Next.js developers. Full-stack identity management with App Router, middleware, and edge runtime support.",
+      "logo": "nextjs"
+    },
+    {
+      "name": "packages/node",
+      "alt": "ThunderID Node.js SDK",
+      "eyebrow": "Official SDK",
+      "title": "Node.js <accent>SDK</accent>",
+      "desc": "ThunderID for Node.js developers. Server-side identity management with token verification, session handling, and webhooks.",
+      "logo": "node"
+    },
+    {
+      "name": "packages/nuxt",
+      "alt": "ThunderID Nuxt SDK",
+      "eyebrow": "Official SDK",
+      "title": "Nuxt <accent>SDK</accent>",
+      "desc": "ThunderID for Nuxt developers. Full-stack identity management with SSR-ready composables, server middleware, and auto-imports.",
+      "logo": "nuxt"
+    },
+    {
+      "name": "packages/react",
+      "alt": "ThunderID React SDK",
+      "eyebrow": "Official SDK",
+      "title": "React <accent>SDK</accent>",
+      "desc": "ThunderID for React developers. Enterprise-grade identity components with hooks, context, and pre-built UI included.",
+      "logo": "react"
+    },
+    {
+      "name": "packages/react-router",
+      "alt": "ThunderID React Router SDK",
+      "eyebrow": "Official integration",
+      "title": "React Router <accent>SDK</accent>",
+      "desc": "ThunderID for React Router developers. Identity-aware loaders, guards, and redirect utilities built for React Router 7.",
+      "logo": "react-router"
+    },
+    {
+      "name": "packages/tanstack-router",
+      "alt": "ThunderID TanStack Router SDK",
+      "eyebrow": "Official integration",
+      "title": "TanStack Router <accent>SDK</accent>",
+      "desc": "ThunderID for TanStack Router developers. Type-safe identity management with file-based and code-based routing support.",
+      "logo": "tanstack"
+    },
+    {
+      "name": "packages/vue",
+      "alt": "ThunderID Vue SDK",
+      "eyebrow": "Official SDK",
+      "title": "Vue <accent>SDK</accent>",
+      "desc": "ThunderID for Vue developers. Enterprise-grade identity management components. Secure by default, effortless by design.",
+      "logo": "vue"
+    }
+  ]
+}
