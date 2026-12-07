@@ -22,7 +22,7 @@
     "@thunderid/browser": "workspace:*",
     "@thunderid/nextjs": "workspace:*",
     "@thunderid/react": "workspace:*",
-    "next": "15.5.28",
+    "next": "16.5.0",
     "react": "catalog:",
     "react-dom": "catalog:"
   },
