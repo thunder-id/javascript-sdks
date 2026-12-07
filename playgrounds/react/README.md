@@ -1,3 +1,5 @@
+![ThunderID React playground](https://raw.githubusercontent.com/thunder-id/javascript-sdks/main/.github/assets/banners/playground-react.png)
+
 # ThunderID React Playground
 
 A Vite app that exercises every capability of `@thunderid/react` against a local ThunderID server. It links the SDK

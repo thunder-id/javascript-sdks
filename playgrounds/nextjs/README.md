@@ -1,3 +1,5 @@
+![ThunderID Next.js playground](https://raw.githubusercontent.com/thunder-id/javascript-sdks/main/.github/assets/banners/playground-nextjs.png)
+
 # ThunderID Next.js Playground
 
 A Next.js (App Router) app that exercises every capability of `@thunderid/nextjs`, on the client and on the server,

@@ -27,6 +27,26 @@ result.
 
 See the [Next.js SDK API reference](https://thunderid.dev/docs/next/sdks-and-tools/nextjs/overview/).
 
+## Playground
+
+The [Next.js playground](https://github.com/thunder-id/javascript-sdks/tree/main/playgrounds/nextjs) is a Next.js App
+Router app that runs `@thunderid/nextjs` from the source in this repository, with client and server capability checks, a
+component explorer, a Server page with an API explorer for the proxy and route handlers, and tokens. It is not
+published.
+
+To run it against a ThunderID server, clone the repository and, from its root:
+
+```bash
+pnpm install
+pnpm build
+cp playgrounds/nextjs/.env.example playgrounds/nextjs/.env
+pnpm --filter @thunderid/playground-nextjs dev
+```
+
+Then open http://localhost:3001. The
+[playground README](https://github.com/thunder-id/javascript-sdks/tree/main/playgrounds/nextjs#readme) covers the
+application to register and the variables to set in `.env`.
+
 ## Contributing
 
 See the [Contributing Guide](https://thunderid.dev/community/overview) for the ways to contribute, and

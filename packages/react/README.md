@@ -27,6 +27,25 @@ result.
 
 See the [React SDK API reference](https://thunderid.dev/docs/next/sdks-and-tools/react/overview/).
 
+## Playground
+
+The [React playground](https://github.com/thunder-id/javascript-sdks/tree/main/playgrounds/react) is a Vite app that
+runs `@thunderid/react` from the source in this repository, with capability checks, a component explorer, and live hooks
+and tokens. It is not published.
+
+To run it against a ThunderID server, clone the repository and, from its root:
+
+```bash
+pnpm install
+pnpm build
+cp playgrounds/react/.env.example playgrounds/react/.env
+pnpm --filter @thunderid/playground-react dev
+```
+
+Then open http://localhost:5173. The
+[playground README](https://github.com/thunder-id/javascript-sdks/tree/main/playgrounds/react#readme) covers the
+application to register and the variables to set in `.env`.
+
 ## Contributing
 
 See the [Contributing Guide](https://thunderid.dev/community/overview) for the ways to contribute, and

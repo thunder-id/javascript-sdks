@@ -26,6 +26,25 @@ sign-in to an application. The
 
 See the [Vue SDK API reference](https://thunderid.dev/docs/next/sdks-and-tools/vue/overview/).
 
+## Playground
+
+The [Vue playground](https://github.com/thunder-id/javascript-sdks/tree/main/playgrounds/vue) is a Vite and Vue 3 app
+that runs `@thunderid/vue` from the source in this repository, with capability checks, a component explorer, and live
+composables and tokens. It is not published.
+
+To run it against a ThunderID server, clone the repository and, from its root:
+
+```bash
+pnpm install
+pnpm build
+cp playgrounds/vue/.env.example playgrounds/vue/.env
+pnpm --filter @thunderid/playground-vue dev
+```
+
+Then open http://localhost:5174. The
+[playground README](https://github.com/thunder-id/javascript-sdks/tree/main/playgrounds/vue#readme) covers the
+application to register and the variables to set in `.env`.
+
 ## Contributing
 
 See the [Contributing Guide](https://thunderid.dev/community/overview) for the ways to contribute, and
