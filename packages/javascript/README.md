@@ -1,7 +1,6 @@
-![ThunderID JavaScript SDK](https://raw.githubusercontent.com/thunder-id/thunderid/refs/heads/main/docs/static/assets/images/readme/repo-banner-javascript-sdk.png)
+![ThunderID JavaScript SDK](https://raw.githubusercontent.com/thunder-id/javascript-sdks/main/.github/assets/banners/javascript.png)
 
 JavaScript ecosystem SDK for ThunderID. Framework-agnostic core library that powers the browser, Node.js, and other
-platform-specific SDKs.
 
 ## Installation
 
@@ -16,6 +15,16 @@ pnpm add @thunderid/javascript
 ```bash
 yarn add @thunderid/javascript
 ```
+
+## APIs
+
+See the [JavaScript SDK API reference](https://thunderid.dev/docs/next/sdks-and-tools/javascript/overview/).
+
+## Contributing
+
+See the [Contributing Guide](https://thunderid.dev/community/overview) for the ways to contribute, and
+[Contributing Code](https://thunderid.dev/community/contributing/contributing-code/prerequisites/) for the prerequisites
+and the development setup.
 
 ## License
 

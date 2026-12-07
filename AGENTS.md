@@ -46,6 +46,18 @@ by saying why they are not needed.
 - [SDK Security Review](.agent/skills/sdk-security-review/SKILL.md) — Review the changes since the last release
   for security problems. Use before cutting a release or when asked for a security review of a branch or
   pull request.
+- [Repo Banner](https://github.com/thunder-id/thunderid/blob/main/.agent/skills/repo-banner/SKILL.md) — Create or update the README banner of this repo or of one of its packages.
+  The banners are listed in [.github/banners.json](.github/banners.json) and rendered to
+  `.github/assets/banners/` from the design every ThunderID repository shares. The design and the renderer
+  are the skill in `thunder-id/thunderid`; install it with `npx skills add thunder-id/thunderid --skill repo-banner`.
+  Use when a banner needs new copy or a new logo, or a new package needs one. Never edit a PNG by hand.
+
+## READMEs
+
+Keep each package README minimal, with these sections in this order and nothing else: the banner, a one-sentence
+description, Installation, Quickstart (only when the docs have one), APIs (a link to the API reference in the docs),
+Contributing and License. Guides, configuration and API details belong in the docs at
+[thunderid.dev](https://thunderid.dev), not in a README.
 
 ## Build & test
 

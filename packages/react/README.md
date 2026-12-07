@@ -1,4 +1,4 @@
-![ThunderID React SDK](https://raw.githubusercontent.com/thunder-id/thunderid/refs/heads/main/docs/static/assets/images/readme/repo-banner-react-sdk.png)
+![ThunderID React SDK](https://raw.githubusercontent.com/thunder-id/javascript-sdks/main/.github/assets/banners/react.png)
 
 React SDK for ThunderID. Provides hooks and components for authentication in React single-page applications.
 
@@ -15,6 +15,23 @@ pnpm add @thunderid/react
 ```bash
 yarn add @thunderid/react
 ```
+
+## Quickstart
+
+Follow the [React quickstart](https://thunderid.dev/docs/next/getting-started/connect-your-application/react/) to add
+sign-in to an application. The
+[quickstart sample](https://github.com/thunder-id/samples/tree/main/quickstarts/quickstart-react) is the finished
+result.
+
+## APIs
+
+See the [React SDK API reference](https://thunderid.dev/docs/next/sdks-and-tools/react/overview/).
+
+## Contributing
+
+See the [Contributing Guide](https://thunderid.dev/community/overview) for the ways to contribute, and
+[Contributing Code](https://thunderid.dev/community/contributing/contributing-code/prerequisites/) for the prerequisites
+and the development setup.
 
 ## License
 
