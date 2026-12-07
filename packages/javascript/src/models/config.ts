@@ -296,8 +296,11 @@ export interface BaseConfig<T = unknown> extends WithPreferences, WithExtensions
    * issuer URL. The SDK discovers the provider's endpoints from `{baseUrl}/.well-known/openid-configuration` and
    * runs the redirect-based sign-in. Features that only ThunderID serves, such as the flow APIs, `/users/me` and
    * branding from flow metadata, are skipped, and the SDK falls back to its defaults and the ID token claims.
+   *
+   * Optional when `endpoints.wellKnown` names the provider's discovery document, which the redirect-based
+   * sign-in then takes its endpoints from.
    */
-  baseUrl: string | undefined;
+  baseUrl?: string | undefined;
 
   /**
    * The client ID obtained from the ThunderID application registration.

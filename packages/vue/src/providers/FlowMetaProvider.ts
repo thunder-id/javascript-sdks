@@ -95,6 +95,11 @@ const FlowMetaProvider: Component = defineComponent({
           return (await props.fetchMeta({applicationId, ...(language ? {language} : {})})) ?? null;
         }
 
+        // Without a base URL or a flow metadata URL there is no ThunderID metadata endpoint to call.
+        if (!baseUrl && !flowMetaUrl) {
+          return null;
+        }
+
         return await getFlowMeta({
           baseUrl,
           url: flowMetaUrl,
