@@ -34,6 +34,11 @@ export interface ManagementResourceRequest {
    */
   query?: Record<string, string | number | undefined>;
   /**
+   * Whether a `DELETE` answers with a body to return. Other `DELETE` requests resolve to `undefined`, and so
+   * does any `204`.
+   */
+  returnsBody?: boolean;
+  /**
    * Path appended after the resource identifier, for sub-resources such as `members` or
    * `assignments/add`. Requires `id`.
    */
@@ -78,7 +83,7 @@ const toServerErrorBody = (body: string): string => {
  */
 const requestManagementResource = async <T>(
   {baseUrl, url, fetcher, ...requestConfig}: ManagementRequestConfig,
-  {body, collection, failureMessage, id, method, operation, query, subPath}: ManagementResourceRequest,
+  {body, collection, failureMessage, id, method, operation, query, returnsBody, subPath}: ManagementResourceRequest,
 ): Promise<T> => {
   try {
     // eslint-disable-next-line no-new
@@ -152,7 +157,7 @@ const requestManagementResource = async <T>(
       );
     }
 
-    if (response.status === 204 || method === 'DELETE') {
+    if (response.status === 204 || (method === 'DELETE' && !returnsBody)) {
       return undefined as T;
     }
 

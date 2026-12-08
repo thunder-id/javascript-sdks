@@ -38,7 +38,7 @@ import type {
   ThunderIDContextProps as ReactContextProps,
   UserContextProps,
 } from '@thunderid/react';
-import {readConfig, readOrganizationUnits, readServerSession} from '../app/actions';
+import {readConfig, readOrganizationUnits, readServerSession, readSessions} from '../app/actions';
 import {COMPONENTS, STORY_COUNT} from '../explorer/stories';
 import {describeError, track} from '../lib/events';
 import {checkServerHealth} from '../lib/health';
@@ -639,6 +639,26 @@ export const CAPABILITIES: Capability[] = [
 
       return pass(
         `${list.totalResults} unit${list.totalResults === 1 ? '' : 's'}; current ${current?.handle ?? list.current}; ${claims}. Switch in Components > OrganizationUnitSwitcher (live)`,
+      );
+    },
+    section: 'User',
+  },
+  {
+    api: 'GET /users/me/sessions (server action) · <ActiveSessions />',
+    id: 'active-sessions',
+    name: 'Active sessions',
+    run: async (getContext: () => CapabilityContext) => {
+      const gate: CapabilityResult | null = requireSignedIn(getContext());
+
+      if (gate) return gate;
+
+      const page = await track('GET /users/me/sessions (server action)', () => readSessions());
+      const current: string = page.sessions.some((session) => session.isCurrent)
+        ? 'the current one among them'
+        : 'the current one not on this page';
+
+      return pass(
+        `${page.totalResults} live session${page.totalResults === 1 ? '' : 's'}, ${current}. Revoke them in Components > ActiveSessions (live)`,
       );
     },
     section: 'User',

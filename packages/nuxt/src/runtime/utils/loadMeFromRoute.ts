@@ -11,7 +11,7 @@ import {ThunderIDAPIError} from '@thunderid/browser';
  * @param request - The pending `$fetch` call.
  * @returns The response body.
  */
-const loadMeAgentFromRoute = async <T>(request: Promise<T>): Promise<T> => {
+const loadMeFromRoute = async <T>(request: Promise<T>): Promise<T> => {
   try {
     return await request;
   } catch (error) {
@@ -21,12 +21,12 @@ const loadMeAgentFromRoute = async <T>(request: Promise<T>): Promise<T> => {
     } | null;
 
     throw new ThunderIDAPIError(
-      'Personal agent request failed',
-      failure?.data?.data?.code ?? 'PersonalAgents-ResponseError-001',
+      'Self-service request failed',
+      failure?.data?.data?.code ?? 'Me-ResponseError-001',
       'nuxt',
       failure?.statusCode,
     );
   }
 };
 
-export default loadMeAgentFromRoute;
+export default loadMeFromRoute;

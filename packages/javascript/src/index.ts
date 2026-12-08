@@ -30,6 +30,12 @@ export {default as getUsersMeMeta} from './api/account/getUsersMeMeta';
 export type {GetUsersMeMetaConfig, UsersMeMetaResponse, AttributeSchema} from './api/account/getUsersMeMeta';
 export {default as getAccessibleOrganizationUnits} from './api/account/getAccessibleOrganizationUnits';
 export type {GetAccessibleOrganizationUnitsConfig} from './api/account/getAccessibleOrganizationUnits';
+export {default as getMeSessions} from './api/account/getMeSessions';
+export type {GetMeSessionsConfig} from './api/account/getMeSessions';
+export {default as revokeMeSession} from './api/account/revokeMeSession';
+export type {RevokeMeSessionConfig} from './api/account/revokeMeSession';
+export {default as revokeMeSessions} from './api/account/revokeMeSessions';
+export type {RevokeMeSessionsConfig} from './api/account/revokeMeSessions';
 export {default as updateMeCredentials} from './api/account/updateMeCredentials';
 export type {UpdateMeCredentialsConfig} from './api/account/updateMeCredentials';
 export {default as updateMeProfile} from './api/account/updateMeProfile';
@@ -541,6 +547,7 @@ export {default as ConsentConstants} from './constants/ConsentConstants';
 export {default as ApplicationQueryKeys} from './constants/ApplicationQueryKeys';
 export {default as UserQueryKeys} from './constants/UserQueryKeys';
 export {default as AgentQueryKeys} from './constants/AgentQueryKeys';
+export {default as SessionQueryKeys} from './constants/SessionQueryKeys';
 export {default as RoleQueryKeys} from './constants/RoleQueryKeys';
 export {default as GroupQueryKeys} from './constants/GroupQueryKeys';
 export {default as ProjectQueryKeys} from './constants/ProjectQueryKeys';
@@ -589,6 +596,12 @@ export type {
   CurrentOrganizationUnit,
   SwitchOrganizationUnitOptions,
 } from './models/accessible-organization-unit';
+export type {
+  ManagedSession,
+  ManagedSessionListResponse,
+  ManagedSessionParticipant,
+  ManagedSessionRevocationResponse,
+} from './models/managed-session';
 
 export {
   EmbeddedFlowComponentType,
@@ -1106,6 +1119,10 @@ export {
 export type {SharingPolicyFormValues, SharingPolicyOperations, SharingResourceType} from './utils/sharingPolicies';
 export {default as resolveManagedIdentityName} from './utils/resolveManagedIdentityName';
 export {default as getAgentName} from './utils/getAgentName';
+export {default as describeSessionList} from './utils/describeSessionList';
+export type {SessionListDescription} from './utils/describeSessionList';
+export {default as getSessionDeviceName} from './utils/getSessionDeviceName';
+export {default as getSessionIp} from './utils/getSessionIp';
 export {default as isPersonalAgent} from './utils/isPersonalAgent';
 export {default as getAccountLifecycleActions} from './utils/getAccountLifecycleActions';
 export {default as getMeAgentSuspensionAction} from './utils/getMeAgentSuspensionAction';
@@ -1123,6 +1140,10 @@ export {default as base64urlToArrayBuffer} from './utils/base64urlToArrayBuffer'
 export {default as bem} from './utils/bem';
 export {default as formatDate} from './utils/formatDate';
 export {default as deepMerge} from './utils/deepMerge';
+export {default as describeUserAgent} from './utils/describeUserAgent';
+export type {UserAgentDescription} from './utils/describeUserAgent';
+export {default as resolvePlatformIcon} from './utils/resolvePlatformIcon';
+export type {PlatformIcon, PlatformIconElement} from './utils/resolvePlatformIcon';
 export {default as extractUserClaimsFromIdToken} from './utils/extractUserClaimsFromIdToken';
 export {default as validateLogoutTokenClaims} from './utils/validateLogoutTokenClaims';
 export {default as isRecognizedBaseUrlPattern} from './utils/isRecognizedBaseUrlPattern';

@@ -4,7 +4,7 @@
 import {type SuspendAllMeAgentsResponse, suspendAllMeAgents} from '@thunderid/node';
 import {defineEventHandler} from 'h3';
 import type {H3Event} from 'h3';
-import handleMeAgentRequest from '../../../../utils/meAgentRoute';
+import handleMeRequest from '../../../../utils/meRoute';
 
 /**
  * POST /api/auth/user/agents/suspend
@@ -15,5 +15,5 @@ import handleMeAgentRequest from '../../../../utils/meAgentRoute';
  */
 export default defineEventHandler(
   (event: H3Event): Promise<SuspendAllMeAgentsResponse> =>
-    handleMeAgentRequest(event, (config) => suspendAllMeAgents(config)),
+    handleMeRequest(event, 'usersMeAgents', (config) => suspendAllMeAgents(config)),
 );

@@ -27,6 +27,7 @@ import {CUSTOM_RENDER_COMPONENTS, SAMPLE_VERIFICATION_STEP, submitSampleVerifica
 import {ORGANIZATION_UNIT_ADMIN_STORIES, PROJECT_STORIES, SHARING_STORIES} from './managementAreaStories';
 import {SampleOrganizationUnitSwitcher} from './organizationUnitSamples';
 import {PERSONAL_AGENT_COMPONENTS} from './personalAgentStories';
+import {SESSION_COMPONENTS} from './sessionStories';
 import {tag} from './storyCode';
 import type {Action, Args, ArgValue, ComponentDef, PropControl} from './storyTypes';
 import {CheckboxStory, narrow, OtpFieldStory, PasswordFieldStory, SelectStory, TextFieldStory} from './storyWidgets';
@@ -997,6 +998,7 @@ export const COMPONENTS: ComponentDef[] = [
     'userTypes',
   ),
   ...PERSONAL_AGENT_COMPONENTS,
+  ...SESSION_COMPONENTS,
   ...ADMIN_COMPONENTS,
   ...PROJECT_STORIES,
   ...ORGANIZATION_UNIT_ADMIN_STORIES,

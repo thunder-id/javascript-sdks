@@ -13,6 +13,7 @@ import {
   getGroup,
   getGroupMembers,
   getMeAgents,
+  getMeSessions,
   getGroups,
   getRole,
   getRoleAssignments,
@@ -541,6 +542,34 @@ export const CAPABILITIES: Capability[] = [
 
       return pass(
         `${plural(list.totalResults, 'personal agent')}; ${suspended} suspended on this page. Manage them in Components > PersonalAgentList and PersonalAgentDetails (live)`,
+      );
+    },
+    section: 'User',
+  },
+  {
+    api: 'getMeSessions() · <ActiveSessions />',
+    id: 'active-sessions',
+    name: 'Active sessions',
+    run: async (getContext: () => CapabilityContext) => {
+      const gate: CapabilityResult | null = requireSignedIn(getContext());
+
+      if (gate) return gate;
+
+      const {sdk} = getContext();
+      const page = await track('getMeSessions', () =>
+        getMeSessions({
+          baseUrl: sdk.baseUrl,
+          fetcher: createTokenFetcher(sdk.getAccessToken),
+          limit: 5,
+          url: resolveResourceEndpoint('usersMeSessions', {endpoints: sdk.endpoints}),
+        }),
+      );
+      const current: string = page.sessions.some((session) => session.isCurrent)
+        ? 'the current one among them'
+        : 'the current one not on this page';
+
+      return pass(
+        `${plural(page.totalResults, 'live session')}, ${current}. Revoke them in Components > ActiveSessions (live)`,
       );
     },
     section: 'User',

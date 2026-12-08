@@ -4,18 +4,18 @@
 'use server';
 
 import {Agent, getMeAgent} from '@thunderid/node';
-import runMeAgentRequest, {MeAgentActionResult, isAgentId} from './runMeAgentRequest';
+import runMeRequest, {MeActionResult, isResourceId} from './runMeRequest';
 
 /**
  * Reads one of the signed-in user's agents with the session's access token, which stays on the server. Only the agent's identifier is taken from the
  * caller, and the server answers only for an agent the user owns.
  */
-const getMeAgentAction = async (agentId: string): Promise<MeAgentActionResult<Agent>> => {
-  if (!isAgentId(agentId)) {
+const getMeAgentAction = async (agentId: string): Promise<MeActionResult<Agent>> => {
+  if (!isResourceId(agentId)) {
     return {statusCode: 400, success: false};
   }
 
-  return runMeAgentRequest((config) => getMeAgent({...config, agentId}));
+  return runMeRequest('usersMeAgents', (config) => getMeAgent({...config, agentId}));
 };
 
 export default getMeAgentAction;

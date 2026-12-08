@@ -4,18 +4,18 @@
 'use server';
 
 import {deleteMeAgent} from '@thunderid/node';
-import runMeAgentRequest, {MeAgentActionResult, isAgentId} from './runMeAgentRequest';
+import runMeRequest, {MeActionResult, isResourceId} from './runMeRequest';
 
 /**
  * Deletes one of the signed-in user's agents with the session's access token, which stays on the server. Only the agent's identifier is taken from the
  * caller, and the server answers only for an agent the user owns.
  */
-const deleteMeAgentAction = async (agentId: string): Promise<MeAgentActionResult<void>> => {
-  if (!isAgentId(agentId)) {
+const deleteMeAgentAction = async (agentId: string): Promise<MeActionResult<void>> => {
+  if (!isResourceId(agentId)) {
     return {statusCode: 400, success: false};
   }
 
-  return runMeAgentRequest((config) => deleteMeAgent({...config, agentId}));
+  return runMeRequest('usersMeAgents', (config) => deleteMeAgent({...config, agentId}));
 };
 
 export default deleteMeAgentAction;

@@ -228,11 +228,12 @@ class ThunderIDNuxtClient extends ThunderIDNodeClient<ThunderIDNuxtClientConfig>
   }
 
   /**
-   * Where the session user's `/users/me/agents` requests go, with the session's access token. The token stays on
-   * the server.
+   * Where the session user's own requests to a `/users/me` collection go, such as their personal agents or their
+   * sessions, with the session's access token. The token stays on the server.
    */
-  public async getMeAgentRequestConfig(
+  public async getMeRequestConfig(
     sessionId: string,
+    endpoint: 'usersMeAgents' | 'usersMeSessions',
   ): Promise<{baseUrl: string | undefined; headers: Record<string, string>; url: string | undefined}> {
     const configData: ThunderIDNuxtClientConfig = await this.getConfiguration();
 
@@ -241,7 +242,7 @@ class ThunderIDNuxtClient extends ThunderIDNodeClient<ThunderIDNuxtClientConfig>
       headers: {
         Authorization: `Bearer ${await this.getAccessToken(sessionId)}`,
       },
-      url: resolveResourceEndpoint('usersMeAgents', configData),
+      url: resolveResourceEndpoint(endpoint, configData),
     };
   }
 

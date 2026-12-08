@@ -50,6 +50,7 @@ import {ORGANIZATION_UNIT_ADMIN_STORIES} from './organizationUnitAdminStories';
 import {ORGANIZATION_UNIT_SWITCHER_STORY} from './organizationUnitStories';
 import {PERSONAL_AGENT_DETAILS_STORY, PERSONAL_AGENT_LIST_STORY} from './personalAgentStories';
 import {PROJECT_STORIES} from './projectStories';
+import {ACTIVE_SESSIONS_STORY} from './sessionStories';
 import {SHARING_STORIES} from './sharingStories';
 import {bool, jsx, num, omit, SOURCE_CONTROL, str} from './storyHelpers';
 import {Narrow, OtpFieldStory, PasswordFieldStory, SelectStory} from './StoryWidgets';
@@ -1137,6 +1138,7 @@ export const COMPONENTS: ComponentDef[] = [
   ORGANIZATION_UNIT_SWITCHER_STORY,
   PERSONAL_AGENT_LIST_STORY,
   PERSONAL_AGENT_DETAILS_STORY,
+  ACTIVE_SESSIONS_STORY,
   ...ADMIN_COMPONENTS,
   ...PROJECT_STORIES,
   ...ORGANIZATION_UNIT_ADMIN_STORIES,

@@ -17,7 +17,7 @@ import {FC, ReactElement, useMemo, useState} from 'react';
 import getMeAgentsAction from '../../../../server/actions/account/getMeAgentsAction';
 import suspendAllMeAgentsAction from '../../../../server/actions/account/suspendAllMeAgentsAction';
 import useThunderID from '../../../contexts/ThunderID/useThunderID';
-import loadMeAgentFromAction from '../../../loadMeAgentFromAction';
+import loadMeFromAction from '../../../loadMeFromAction';
 
 /**
  * Props for the PersonalAgentList component. Mirrors `@thunderid/react`'s `PersonalAgentListProps`, so a consumer
@@ -54,10 +54,10 @@ const PersonalAgentList: FC<PersonalAgentListProps> = ({
 
   const list: ResourceQueryResult<AgentListResponse> = useResourceQuery(
     [AgentQueryKeys.ME_AGENTS, {limit, offset}],
-    () => loadMeAgentFromAction(getMeAgentsAction({limit, offset})),
+    () => loadMeFromAction(getMeAgentsAction({limit, offset})),
   );
   const suspendAll: ResourceMutationResult<SuspendAllMeAgentsResponse, void> = useResourceMutation(
-    () => loadMeAgentFromAction(suspendAllMeAgentsAction()),
+    () => loadMeFromAction(suspendAllMeAgentsAction()),
     () => [[AgentQueryKeys.ME_AGENT], [AgentQueryKeys.ME_AGENTS]],
     {onSuccess: (result: SuspendAllMeAgentsResponse) => setSuspendedCount(result.suspendedCount)},
   );

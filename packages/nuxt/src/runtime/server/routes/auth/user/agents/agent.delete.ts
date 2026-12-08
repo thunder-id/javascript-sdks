@@ -4,7 +4,7 @@
 import {deleteMeAgent} from '@thunderid/node';
 import {defineEventHandler} from 'h3';
 import type {H3Event} from 'h3';
-import handleMeAgentRequest, {requireAgentId} from '../../../../utils/meAgentRoute';
+import handleMeRequest, {requireRouteId} from '../../../../utils/meRoute';
 
 /**
  * DELETE /api/auth/user/agents/:id
@@ -13,7 +13,7 @@ import handleMeAgentRequest, {requireAgentId} from '../../../../utils/meAgentRou
  * The server answers only for an agent the user owns. Responds with no content.
  */
 export default defineEventHandler(async (event: H3Event): Promise<void> => {
-  const agentId: string = requireAgentId(event);
+  const agentId: string = requireRouteId(event);
 
-  await handleMeAgentRequest(event, (config) => deleteMeAgent({...config, agentId}));
+  await handleMeRequest(event, 'usersMeAgents', (config) => deleteMeAgent({...config, agentId}));
 });
