@@ -18,7 +18,8 @@ import {
 } from '@thunderid/node';
 import type {Storage, StorageConfig} from '@thunderid/node';
 import {ThunderIDProviderProps} from '@thunderid/react';
-import {FC, PropsWithChildren, ReactElement} from 'react';
+import {unstable_rethrow} from 'next/navigation';
+import {FC, PropsWithChildren, ReactElement, Suspense} from 'react';
 import getUserAction from './actions/account/getUserAction';
 import getUserProfileAction from './actions/account/getUserProfileAction';
 import getUserSchemaAction from './actions/account/getUserSchemaAction';
@@ -69,23 +70,7 @@ export type ThunderIDServerProviderProps = Partial<Omit<ThunderIDProviderProps, 
   storage?: Storage | StorageConfig;
 };
 
-/**
- * Server-side provider component for ThunderID authentication.
- * Wraps the client-side provider and handles server-side authentication logic.
- * Uses the singleton ThunderIDNextClient instance for consistent authentication state.
- *
- * @param props - Props injected into the component.
- *
- * @example
- * ```tsx
- * <ThunderIDServerProvider config={thunderidConfig}>
- *   <YourApp />
- * </ThunderIDServerProvider>
- * ```
- *
- * @returns ThunderIDServerProvider component.
- */
-const ThunderIDServerProvider: FC<PropsWithChildren<ThunderIDServerProviderProps>> = async ({
+const ThunderIDServerProviderContent: FC<PropsWithChildren<ThunderIDServerProviderProps>> = async ({
   children,
   afterSignInUrl,
   afterSignOutUrl,
@@ -101,6 +86,8 @@ const ThunderIDServerProvider: FC<PropsWithChildren<ThunderIDServerProviderProps
 
     config = await thunderIDClient.getConfiguration();
   } catch (error) {
+    unstable_rethrow(error);
+
     logger.error('[ThunderIDServerProvider] Failed to initialize ThunderID client:', error?.toString());
 
     throw new ThunderIDRuntimeError(
@@ -241,6 +228,40 @@ const ThunderIDServerProvider: FC<PropsWithChildren<ThunderIDServerProviderProps
     >
       {children}
     </ThunderIDClientProvider>
+  );
+};
+
+/**
+ * Server-side provider component for ThunderID authentication.
+ * Wraps the client-side provider and handles server-side authentication logic.
+ * Uses the singleton ThunderIDNextClient instance for consistent authentication state.
+ *
+ * The provider reads the session cookie and fetches the provider configuration while it renders. With
+ * `cacheComponents` on, Next.js requires that work to sit inside a `Suspense` boundary, so the provider
+ * adds one itself. Without `cacheComponents` it renders as before, with no boundary.
+ *
+ * @param props - Props injected into the component.
+ *
+ * @example
+ * ```tsx
+ * <ThunderIDServerProvider config={thunderidConfig}>
+ *   <YourApp />
+ * </ThunderIDServerProvider>
+ * ```
+ *
+ * @returns ThunderIDServerProvider component.
+ */
+const ThunderIDServerProvider: FC<PropsWithChildren<ThunderIDServerProviderProps>> = async (
+  props: PropsWithChildren<ThunderIDServerProviderProps>,
+): Promise<ReactElement> => {
+  if (!process.env['__NEXT_CACHE_COMPONENTS']) {
+    return ThunderIDServerProviderContent(props) as Promise<ReactElement>;
+  }
+
+  return (
+    <Suspense>
+      <ThunderIDServerProviderContent {...props} />
+    </Suspense>
   );
 };
 

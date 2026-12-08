@@ -5,7 +5,7 @@
     "allowJs": true,
     "module": "ESNext",
     "moduleResolution": "bundler",
-    "jsx": "preserve",
+    "jsx": "react-jsx",
     "strict": true,
     "noEmit": true,
     "incremental": true,
@@ -19,6 +19,6 @@
     "noPropertyAccessFromIndexSignature": true,
     "plugins": [{"name": "next"}]
   },
-  "include": ["next-env.d.ts", "src", ".next/types/**/*.ts", "next.config.ts"],
+  "include": ["next-env.d.ts", "src", ".next/types/**/*.ts", "next.config.ts", ".next/dev/types/**/*.ts"],
   "exclude": ["node_modules"]
 }

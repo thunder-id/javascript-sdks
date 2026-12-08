@@ -20,8 +20,8 @@ Where the SDK runs:
 
 - `src/app/layout.tsx` mounts `ThunderIDProvider` from `@thunderid/nextjs/server`. It resolves the session on the server
   for every request and hands it to the client components.
-- `src/middleware.ts` runs `thunderIDProxy()`: it verifies (and refreshes) the session cookie, protects `/protected(.*)`
-  and `/api/protected(.*)` with `createRouteMatcher()` and `protectRoute()`, and answers `/api/proxy-trace` with what it
+- `src/proxy.ts` runs `thunderIDProxy()`: it verifies (and refreshes) the session cookie, protects `/protected(.*)` and
+  `/api/protected(.*)` with `createRouteMatcher()` and `protectRoute()`, and answers `/api/proxy-trace` with what it
   resolved.
 - `src/app/api/*` holds the route handlers: `thunderid()` in `/api/session` and `/api/protected/profile`, and
   `backchannelLogout()` in `/api/auth/backchannel-logout`.

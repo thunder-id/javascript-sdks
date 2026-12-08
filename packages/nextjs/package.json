@@ -59,7 +59,7 @@
     "@thunderid/prettier-config": "catalog:",
     "@types/node": "catalog:",
     "eslint": "catalog:",
-    "next": "15.5.28",
+    "next": "16.5.0",
     "prettier": "catalog:",
     "react": "catalog:",
     "rimraf": "catalog:",
@@ -68,7 +68,7 @@
     "vitest": "catalog:"
   },
   "peerDependencies": {
-    "next": ">=15.5.18",
+    "next": ">=16.0.0",
     "react": ">=16.8.0"
   },
   "publishConfig": {
