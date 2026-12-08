@@ -1,3 +1,12 @@
+## 1.27.0
+
+### ✨ Improvements
+
+- Point each SDK README to its playground and add playground banners by @brionmario in
+  https://github.com/thunder-id/javascript-sdks/pull/211
+
+**Full Changelog**: https://github.com/thunder-id/javascript-sdks/compare/sdk/express/v1.26.0...sdk/express/v1.27.0
+
 ## 1.26.0
 
 No changes to this SDK since sdk/express/v1.25.1.

@@ -1,3 +1,17 @@
+## 1.31.0
+
+### 🚀 Features
+
+- Send a credential reset link from UserDetails by @PasinduYeshan in
+  https://github.com/thunder-id/javascript-sdks/pull/206
+
+### ✨ Improvements
+
+- Point each SDK README to its playground and add playground banners by @brionmario in
+  https://github.com/thunder-id/javascript-sdks/pull/211
+
+**Full Changelog**: https://github.com/thunder-id/javascript-sdks/compare/sdk/vue/v1.30.0...sdk/vue/v1.31.0
+
 ## 1.30.0
 
 ### ✨ Improvements

@@ -1,3 +1,17 @@
+## 1.28.0
+
+### 🚀 Features
+
+- Send a credential reset link from UserDetails by @PasinduYeshan in
+  https://github.com/thunder-id/javascript-sdks/pull/206
+
+### ✨ Improvements
+
+- Point each SDK README to its playground and add playground banners by @brionmario in
+  https://github.com/thunder-id/javascript-sdks/pull/211
+
+**Full Changelog**: https://github.com/thunder-id/javascript-sdks/compare/sdk/node/v1.27.0...sdk/node/v1.28.0
+
 ## 1.27.0
 
 No changes to this SDK since sdk/node/v1.26.1.

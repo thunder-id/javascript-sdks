@@ -1,3 +1,13 @@
+## 1.33.0
+
+### 🚀 Features
+
+- Send a credential reset link from UserDetails by @PasinduYeshan in
+  https://github.com/thunder-id/javascript-sdks/pull/206
+
+**Full Changelog**:
+https://github.com/thunder-id/javascript-sdks/compare/sdk/javascript/v1.32.0...sdk/javascript/v1.33.0
+
 ## 1.32.0
 
 ### ✨ Improvements

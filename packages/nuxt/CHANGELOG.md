@@ -1,3 +1,12 @@
+## 1.30.0
+
+### ✨ Improvements
+
+- Point each SDK README to its playground and add playground banners by @brionmario in
+  https://github.com/thunder-id/javascript-sdks/pull/211
+
+**Full Changelog**: https://github.com/thunder-id/javascript-sdks/compare/sdk/nuxt/v1.29.0...sdk/nuxt/v1.30.0
+
 ## 1.29.0
 
 No changes to this SDK since sdk/nuxt/v1.28.1.

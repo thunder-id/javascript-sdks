@@ -1,6 +1,6 @@
 {
   "name": "@thunderid/node",
-  "version": "1.27.0",
+  "version": "1.28.0",
   "description": "Node.js runtime SDK for ThunderID",
   "keywords": [
     "thunderid",
