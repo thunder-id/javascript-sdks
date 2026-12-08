@@ -1,3 +1,14 @@
+## 1.30.0
+
+### ✨ Improvements
+
+- Point each SDK README to its playground and add playground banners by @brionmario in
+  https://github.com/thunder-id/javascript-sdks/pull/211
+- Support cacheComponents in the Next.js server provider and require Next.js 16 by @brionmario in
+  https://github.com/thunder-id/javascript-sdks/pull/210
+
+**Full Changelog**: https://github.com/thunder-id/javascript-sdks/compare/sdk/nextjs/v1.29.0...sdk/nextjs/v1.30.0
+
 ## 1.29.0
 
 No changes to this SDK since sdk/nextjs/v1.28.1.
