@@ -508,6 +508,8 @@ export type {UnsuspendUserConfig} from './api/management/users/unsuspendUser';
 export {default as unlockUser} from './api/management/users/unlockUser';
 export type {UnlockUserConfig} from './api/management/users/unlockUser';
 export {default as sendUserAttributeVerification} from './api/management/users/sendUserAttributeVerification';
+export {default as sendUserCredentialReset} from './api/management/users/sendUserCredentialReset';
+export type {SendUserCredentialResetConfig} from './api/management/users/sendUserCredentialReset';
 export type {
   SendUserAttributeVerificationConfig,
   SendUserAttributeVerificationResult,
@@ -1130,6 +1132,10 @@ export {default as generateFlattenedUserProfile} from './utils/generateFlattened
 export {default as getFlowStepComponents} from './utils/getFlowStepComponents';
 export type {FlowStepComponents} from './utils/getFlowStepComponents';
 export {default as getVerifiedAttributes} from './utils/getVerifiedAttributes';
+export {
+  default as getAdminResettableCredentials,
+  isAdminCredentialResetHeld,
+} from './utils/getAdminResettableCredentials';
 export {default as isAdminVerifiableAttribute, hasAdminVerificationStatus} from './utils/isAdminVerifiableAttribute';
 export {default as isVerifiableAttribute} from './utils/isVerifiableAttribute';
 export {default as getRedirectBasedSignUpUrl} from './utils/getRedirectBasedSignUpUrl';

@@ -81,11 +81,12 @@ const MUI_FORM_SNIPPET = `<GroupCreate onCreated={(group) => navigate(group.id)}
   )}
 </GroupCreate>`;
 
-const MUI_CARD_SNIPPET = `<UserDetails userId={userId} deletable attributeVerification>
-  {({user, displayName, attributes, groups, onDelete, verifiableAttributes, verificationStatusAttributes, verifiedAttributes, onSendVerification, isSendingVerification, sentVerification}) => (
+const MUI_CARD_SNIPPET = `<UserDetails userId={userId} deletable attributeVerification credentialReset>
+  {({user, displayName, attributes, groups, onDelete, verifiableAttributes, verificationStatusAttributes, verifiedAttributes, onSendVerification, isSendingVerification, sentVerification, resettableCredentials, onSendCredentialReset, isSendingCredentialReset, sentCredentialReset, error}) => (
     <Card>
       <CardHeader title={displayName} subheader={user?.type} />
       <CardContent>
+        {error && <Alert severity="error">{error}</Alert>}
         {sentVerification && <Alert severity="success">Link sent to {sentVerification.maskedDestination}</Alert>}
         {Object.entries(attributes).map(([name, value]) => (
           <Chip key={name} label={\`\${name}: \${value}\`} />
@@ -97,6 +98,13 @@ const MUI_CARD_SNIPPET = `<UserDetails userId={userId} deletable attributeVerifi
               <Button loading={isSendingVerification} onClick={() => onSendVerification(name)}>Verify</Button>
             )}
           </Stack>
+        ))}
+        {sentCredentialReset && <Alert severity="success">Reset link sent for {sentCredentialReset}</Alert>}
+        {onSendCredentialReset && resettableCredentials.map((name) => (
+          <Button key={name} color="primary" loading={isSendingCredentialReset}
+            onClick={() => window.confirm(\`Send a reset link? The current \${name} stops working.\`) && onSendCredentialReset(name)}>
+            Reset {name}
+          </Button>
         ))}
         {groups.map((group) => <Chip key={group.id} color="primary" label={group.name} />)}
       </CardContent>
@@ -245,6 +253,7 @@ export const CUSTOM_RENDER_COMPONENTS: ComponentDef[] = [
                 userId={str(args, 'userId')}
                 deletable={bool(args, 'deletable')}
                 attributeVerification
+                credentialReset
                 onDeleted={() => action('onDeleted')}
               >
                 {(props: BaseUserDetailsRenderProps) => <UserCard {...props} />}
@@ -255,6 +264,8 @@ export const CUSTOM_RENDER_COMPONENTS: ComponentDef[] = [
                 groups={SAMPLE_MEMBERSHIPS}
                 onDelete={bool(args, 'deletable') ? () => action('onDelete', SAMPLE_USERS[0].id) : undefined}
                 onSendVerification={(attribute: string) => action('onSendVerification', attribute)}
+                resettableCredentials={['password']}
+                onSendCredentialReset={(credential: string) => action('onSendCredentialReset', credential)}
               >
                 {(props: BaseUserDetailsRenderProps) => <UserCard {...props} />}
               </BaseUserDetails>

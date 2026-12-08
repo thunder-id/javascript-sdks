@@ -286,14 +286,15 @@ const FORM_TEMPLATE = `<GroupCreate @created="(group) => router.push(group.id)">
   </template>
 </GroupCreate>`;
 
-const CARD_TEMPLATE = `<UserDetails :user-id="userId" deletable attribute-verification>
+const CARD_TEMPLATE = `<UserDetails :user-id="userId" deletable attribute-verification credential-reset>
   <template
-    #default="{user, displayName, attributes, groups, onDelete, verifiableAttributes, verificationStatusAttributes, verifiedAttributes, onSendVerification, isSendingVerification, sentVerification}"
+    #default="{user, displayName, attributes, groups, onDelete, verifiableAttributes, verificationStatusAttributes, verifiedAttributes, onSendVerification, isSendingVerification, sentVerification, resettableCredentials, onSendCredentialReset, isSendingCredentialReset, sentCredentialReset, error}"
   >
     <Card>
       <template #title>{{ displayName }}</template>
       <template #subtitle>{{ user?.type }}</template>
       <template #content>
+        <Message v-if="error" severity="error">{{ error }}</Message>
         <Message v-if="sentVerification" severity="success">Link sent to {{ sentVerification.maskedDestination }}</Message>
         <Chip v-for="(value, name) in attributes" :key="name" :label="\`\${name}: \${value}\`" />
         <div v-for="name in verificationStatusAttributes" :key="name">
@@ -306,6 +307,17 @@ const CARD_TEMPLATE = `<UserDetails :user-id="userId" deletable attribute-verifi
             @click="onSendVerification(name)"
           />
         </div>
+        <Message v-if="sentCredentialReset" severity="success">Reset link sent for {{ sentCredentialReset }}</Message>
+        <template v-if="onSendCredentialReset">
+          <Button
+            v-for="name in resettableCredentials"
+            :key="name"
+            :label="\`Reset \${name}\`"
+            text
+            :loading="isSendingCredentialReset"
+            @click="confirm(\`Send a reset link? The current \${name} stops working.\`) && onSendCredentialReset(name)"
+          />
+        </template>
         <Chip v-for="group in groups" :key="group.id" :label="group.name" />
       </template>
       <template #footer>
@@ -514,6 +526,7 @@ export const CUSTOM_RENDER_COMPONENTS: ComponentDef[] = [
               UserDetails,
               {
                 attributeVerification: true,
+                credentialReset: true,
                 deletable: bool(args, 'deletable'),
                 onDeleted: (): void => action('deleted'),
                 userId: str(args, 'userId'),
@@ -527,7 +540,10 @@ export const CUSTOM_RENDER_COMPONENTS: ComponentDef[] = [
                 onDelete: bool(args, 'deletable')
                   ? (): void => action('delete', quoted(SAMPLE_USERS[0].id))
                   : undefined,
+                onSendCredentialReset: (credential: string): void =>
+                  action('send-credential-reset', quoted(credential)),
                 onSendVerification: (attribute: string): void => action('send-verification', quoted(attribute)),
+                resettableCredentials: ['password'],
                 user: {...SAMPLE_USERS[0], verifiedAttributes: {}},
               },
               {default: (state: BaseUserDetailsRenderProps) => userCard(state)},

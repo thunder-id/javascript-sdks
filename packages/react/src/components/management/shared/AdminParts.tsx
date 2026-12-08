@@ -99,9 +99,27 @@ export const ChipList: FC<ChipListProps> = ({emptyText, items, label}: ChipListP
 
 export interface ConfirmButtonProps {
   /**
+   * Id of an element that explains the action, such as why it is disabled.
+   */
+  ariaDescribedBy?: string;
+  /**
+   * Accessible name of the button that starts the action, when its label alone is ambiguous.
+   */
+  ariaLabel?: string;
+  /**
    * Label of the button that starts the action, already translated.
    */
   children: ReactNode;
+  /**
+   * Whether the question closes as soon as it is confirmed, for an action that leaves the page as it was. The
+   * button then shows the loading state.
+   */
+  closeOnConfirm?: boolean;
+  /**
+   * Color of both buttons. Defaults to `error`; use `primary` for an action that sends something to the user,
+   * such as a reset link.
+   */
+  color?: 'error' | 'primary';
   /**
    * Question asked before the action runs, already translated.
    */
@@ -109,17 +127,31 @@ export interface ConfirmButtonProps {
   disabled?: boolean;
   isLoading?: boolean;
   onConfirm: () => void;
+  /**
+   * Icon shown before the label of the button that starts the action.
+   */
+  startIcon?: ReactNode;
+  /**
+   * Look of the button that starts the action: `outline`, or `text` for a small link-style button such as Verify.
+   */
+  variant?: 'outline' | 'text';
 }
 
 /**
- * A destructive action that asks for confirmation inline before it runs.
+ * An action that asks for confirmation inline before it runs.
  */
 export const ConfirmButton: FC<ConfirmButtonProps> = ({
+  ariaDescribedBy = undefined,
+  ariaLabel = undefined,
   children,
+  closeOnConfirm = false,
+  color = 'error',
   confirmText,
   disabled = false,
   isLoading = false,
   onConfirm,
+  startIcon = undefined,
+  variant = 'outline',
 }: ConfirmButtonProps): ReactElement => {
   const styles: Record<string, string> = useAdminPartStyles();
   const {t} = useTranslation();
@@ -127,7 +159,17 @@ export const ConfirmButton: FC<ConfirmButtonProps> = ({
 
   if (!isConfirming) {
     return (
-      <Button variant="outline" color="error" disabled={disabled} onClick={(): void => setIsConfirming(true)}>
+      <Button
+        variant={variant}
+        size={variant === 'text' ? 'small' : undefined}
+        color={color}
+        startIcon={startIcon}
+        aria-describedby={ariaDescribedBy}
+        aria-label={ariaLabel}
+        disabled={disabled}
+        loading={closeOnConfirm && isLoading}
+        onClick={(): void => setIsConfirming(true)}
+      >
         {children}
       </Button>
     );
@@ -139,7 +181,21 @@ export const ConfirmButton: FC<ConfirmButtonProps> = ({
       <Button variant="text" size="small" disabled={isLoading} onClick={(): void => setIsConfirming(false)}>
         {t('admin.common.actions.cancel')}
       </Button>
-      <Button color="error" size="small" loading={isLoading} disabled={isLoading} onClick={onConfirm}>
+      <Button
+        color={color}
+        size="small"
+        loading={isLoading}
+        disabled={disabled || isLoading}
+        onClick={(): void => {
+          if (disabled) {
+            return;
+          }
+          if (closeOnConfirm) {
+            setIsConfirming(false);
+          }
+          onConfirm();
+        }}
+      >
         {t('admin.common.actions.confirm')}
       </Button>
     </span>

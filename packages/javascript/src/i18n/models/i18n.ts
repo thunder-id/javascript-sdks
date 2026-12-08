@@ -328,6 +328,13 @@ export interface I18nTranslations {
   'flow.expired.redirect.now': string;
   'flow.expired.redirect.link': string;
   'flow.expired.restarted': string;
+  'flow.link.validating': string;
+  'flow.link.invalid.title': string;
+  'flow.link.invalid.description': string;
+  'flow.link.complete.title': string;
+  'flow.link.complete.description': string;
+  'flow.link.empty': string;
+  'flow.link.signin_prompt': string;
 
   /* |---------------------------------------------------------------| */
   /* |                        Admin                                  | */
@@ -411,6 +418,13 @@ export interface I18nTranslations {
   'admin.users.details.verification.sent_generic': string;
   'admin.users.details.verification.error': string;
   'admin.users.details.verification.load_error': string;
+  'admin.users.details.credentials': string;
+  'admin.users.details.credentials.reset': string;
+  'admin.users.details.credentials.reset_confirm': string;
+  'admin.users.details.credentials.sent': string;
+  'admin.users.details.credentials.error': string;
+  'admin.users.details.credentials.held': string;
+  'admin.users.details.credentials.load_error': string;
   'admin.groups.list.title': string;
   'admin.groups.list.columns.name': string;
   'admin.groups.list.columns.description': string;

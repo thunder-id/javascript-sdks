@@ -334,6 +334,13 @@ const translations: I18nTranslations = {
   'flow.expired.redirect.now': 'இப்போதே {application} க்குத் திரும்பு',
   'flow.expired.redirect.link': '{application} க்குத் திரும்பு',
   'flow.expired.restarted': 'உங்கள் அமர்வு காலாவதியானதால், மீண்டும் தொடங்கினோம்.',
+  'flow.link.validating': 'உங்கள் இணைப்பு சரிபார்க்கப்படுகிறது...',
+  'flow.link.invalid.title': 'இந்த இணைப்பைப் பயன்படுத்த முடியாது',
+  'flow.link.invalid.description': 'இது தவறானது அல்லது காலாவதியானது. புதிய ஒன்றைக் கேளுங்கள்.',
+  'flow.link.complete.title': 'எல்லாம் தயார்',
+  'flow.link.complete.description': 'இப்போது நீங்கள் உள்நுழையலாம்.',
+  'flow.link.empty': 'இந்தப் படியில் நிரப்ப எதுவும் இல்லை.',
+  'flow.link.signin_prompt': 'பதிலாக உள்நுழைய விரும்புகிறீர்களா?',
   /* Admin */
   'admin.common.loading': 'ஏற்றுகிறது…',
   'attribution.secured_by': 'பாதுகாப்பு வழங்குநர்',
@@ -415,6 +422,16 @@ const translations: I18nTranslations = {
   'admin.users.details.verification.sent_generic': 'சரிபார்ப்பு இணைப்பு அனுப்பப்பட்டது.',
   'admin.users.details.verification.error': 'சரிபார்ப்பு இணைப்பை அனுப்ப முடியவில்லை. மீண்டும் முயற்சிக்கவும்.',
   'admin.users.details.verification.load_error': 'சரிபார்ப்பு அமைப்புகளை ஏற்ற முடியவில்லை.',
+  'admin.users.details.credentials': 'நற்சான்றுகள்',
+  'admin.users.details.credentials.reset': 'மீட்டமைப்பு இணைப்பை அனுப்பு',
+  'admin.users.details.credentials.reset_confirm':
+    'புதிய {credential} அமைக்க {name} க்கு இணைப்பை அனுப்பவா? இணைப்பு அனுப்பப்பட்டவுடன் தற்போதைய {credential} வேலை செய்யாது.',
+  'admin.users.details.credentials.sent':
+    'மீட்டமைப்பு இணைப்பு அனுப்பப்பட்டது. பயனர் புதியதை அமைக்கும் வரை {credential} வேலை செய்யாது.',
+  'admin.users.details.credentials.error': 'மீட்டமைப்பு இணைப்பை அனுப்ப முடியவில்லை. மீண்டும் முயற்சிக்கவும்.',
+  'admin.users.details.credentials.held':
+    'கணக்கு இடைநிறுத்தப்பட்டிருக்கும்போது அல்லது காலாவதியாகியிருக்கும்போது மீட்டமைப்பு இணைப்பை அனுப்ப முடியாது.',
+  'admin.users.details.credentials.load_error': 'நற்சான்று மீட்டமைப்பு அமைப்புகளை ஏற்ற முடியவில்லை.',
   'admin.groups.list.title': 'குழுக்கள்',
   'admin.groups.list.columns.name': 'பெயர்',
   'admin.groups.list.columns.description': 'விளக்கம்',

@@ -340,6 +340,13 @@ const translations: I18nTranslations = {
   'flow.expired.redirect.now': 'Retourner à {application} maintenant',
   'flow.expired.redirect.link': 'Retourner à {application}',
   'flow.expired.restarted': 'Votre session a expiré, nous avons donc recommencé.',
+  'flow.link.validating': 'Vérification de votre lien...',
+  'flow.link.invalid.title': 'Ce lien ne peut pas être utilisé',
+  'flow.link.invalid.description': 'Il est invalide ou a expiré. Demandez-en un nouveau.',
+  'flow.link.complete.title': 'Tout est prêt',
+  'flow.link.complete.description': 'Vous pouvez maintenant vous connecter.',
+  'flow.link.empty': 'Rien à remplir à cette étape.',
+  'flow.link.signin_prompt': 'Vous préférez vous connecter ?',
   /* Admin */
   'admin.common.loading': 'Chargement…',
   'attribution.secured_by': 'Sécurisé par',
@@ -421,6 +428,17 @@ const translations: I18nTranslations = {
   'admin.users.details.verification.sent_generic': 'Lien de vérification envoyé.',
   'admin.users.details.verification.error': "Impossible d'envoyer le lien de vérification. Veuillez réessayer.",
   'admin.users.details.verification.load_error': "Les paramètres de vérification n'ont pas pu être chargés.",
+  'admin.users.details.credentials': 'Identifiants',
+  'admin.users.details.credentials.reset': 'Envoyer un lien de réinitialisation',
+  'admin.users.details.credentials.reset_confirm':
+    "Envoyer à {name} un lien de réinitialisation pour « {credential} » ? La valeur actuelle cesse de fonctionner dès l'envoi du lien.",
+  'admin.users.details.credentials.sent':
+    "Lien de réinitialisation envoyé pour « {credential} ». La valeur actuelle ne fonctionne plus tant que l'utilisateur n'en a pas défini une nouvelle.",
+  'admin.users.details.credentials.error': "Impossible d'envoyer le lien de réinitialisation. Veuillez réessayer.",
+  'admin.users.details.credentials.held':
+    'Aucun lien de réinitialisation ne peut être envoyé tant que le compte est suspendu ou expiré.',
+  'admin.users.details.credentials.load_error':
+    "Les paramètres de réinitialisation des identifiants n'ont pas pu être chargés.",
   'admin.groups.list.title': 'Groupes',
   'admin.groups.list.columns.name': 'Nom',
   'admin.groups.list.columns.description': 'Description',

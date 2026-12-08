@@ -39,7 +39,7 @@ import BaseSharedFlowList from '../SharedFlowList/BaseSharedFlowList';
 import SharedFlowList from '../SharedFlowList/SharedFlowList';
 import BaseUserCreate from '../UserCreate/BaseUserCreate';
 import UserCreate from '../UserCreate/UserCreate';
-import BaseUserDetails, {BaseUserDetailsRenderProps} from '../UserDetails/BaseUserDetails';
+import BaseUserDetails, {BaseUserDetailsProps, BaseUserDetailsRenderProps} from '../UserDetails/BaseUserDetails';
 import UserDetails from '../UserDetails/UserDetails';
 import BaseUserList from '../UserList/BaseUserList';
 import UserList from '../UserList/UserList';
@@ -2532,6 +2532,425 @@ describe('administrator-initiated email verification', () => {
 
       expect((await screen.findByRole('alert')).textContent).toBe(message);
       expect(screen.queryByText(/Verification link sent/)).toBeNull();
+    });
+  });
+});
+
+describe('administrator-initiated credential reset', () => {
+  const person: ManagedUser = {
+    attributes: {email: 'jane@example.com', given_name: 'Jane'},
+    display: 'Jane Doe',
+    id: 'u-7',
+    ouId: 'ou-1',
+    type: 'Person',
+  };
+  const linkSent: unknown = {data: {additionalData: {emailSent: 'true'}}, flowStatus: 'INCOMPLETE', type: 'VIEW'};
+  const resetButton = (credential: string): HTMLElement =>
+    screen.getByRole('button', {name: `Send reset link: ${credential}`});
+
+  /**
+   * Serves the user, an empty group list, a user type with a password, a PIN and a number credential, the
+   * given answer to a flow start, and the `flow` server config naming the reset flow (`null` leaves it unset).
+   */
+  const createServer = (
+    user: ManagedUser,
+    start: Response = respond(linkSent),
+    configuredHandle: string | null = 'admin-reset',
+  ): FetcherMock =>
+    vi.fn<ApiFetcher>().mockImplementation((url: string) => {
+      const {pathname} = new URL(url);
+      if (pathname === '/server-config/flow') {
+        return Promise.resolve(
+          respond({merged: configuredHandle ? {adminUserCredentialResetFlow: {defaultHandle: configuredHandle}} : {}}),
+        );
+      }
+      if (pathname === '/user-types') {
+        return Promise.resolve(respond({count: 1, totalResults: 1, types: [{handle: user.type, id: 'type-1'}]}));
+      }
+      if (pathname === '/user-types/type-1') {
+        return Promise.resolve(
+          respond({
+            handle: user.type,
+            schema: {
+              code: {credential: true, type: 'number'},
+              email: {type: 'email'},
+              password: {credential: true, type: 'string'},
+              pin: {credential: true, type: 'string'},
+            },
+          }),
+        );
+      }
+      if (url === `${baseUrl}/flow/execute`) {
+        return Promise.resolve(start);
+      }
+
+      return Promise.resolve(
+        respond(url.includes('/groups') ? {count: 0, groups: [], startIndex: 1, totalResults: 0} : user),
+      );
+    });
+
+  const flowStarts = (fetcher: FetcherMock): unknown[] =>
+    fetcher.mock.calls
+      .filter(([url]: [string, RequestInit]) => url === `${baseUrl}/flow/execute`)
+      .map(([, init]: [string, RequestInit]) => JSON.parse(init.body as string) as unknown);
+
+  describe('BaseUserDetails', () => {
+    it('lists the resettable credentials and sends a link only after confirmation', () => {
+      const onSendCredentialReset: Mock = vi.fn();
+
+      renderWithProviders(
+        <BaseUserDetails
+          user={person}
+          resettableCredentials={['password', 'pin']}
+          onSendCredentialReset={onSendCredentialReset}
+        />,
+      );
+
+      expect(screen.getByText('Credentials')).toBeTruthy();
+      fireEvent.click(resetButton('pin'));
+      expect(onSendCredentialReset).not.toHaveBeenCalled();
+      const question: HTMLElement = screen.getByRole('group', {
+        name: 'Send Jane Doe a reset link for pin? The current value stops working as soon as the link is sent.',
+      });
+      fireEvent.click(within(question).getByRole('button', {name: 'Confirm'}));
+
+      expect(onSendCredentialReset).toHaveBeenCalledWith('pin');
+    });
+
+    it('refuses the open question once the user cannot be sent a link', () => {
+      const onSendCredentialReset: Mock = vi.fn();
+      const props = {onSendCredentialReset, resettableCredentials: ['password']};
+      const {rerender} = renderWithProviders(<BaseUserDetails user={person} {...props} />);
+
+      fireEvent.click(resetButton('password'));
+      rerender(<BaseUserDetails user={{...person, status: {value: 'SUSPENDED'}}} {...props} />);
+      const confirmButton: HTMLElement = within(screen.getByRole('group')).getByRole('button', {name: 'Confirm'});
+      fireEvent.click(confirmButton);
+
+      expect(confirmButton).toHaveProperty('disabled', true);
+      expect(onSendCredentialReset).not.toHaveBeenCalled();
+    });
+
+    it('closes the open question when another user is shown', () => {
+      const props = {onSendCredentialReset: vi.fn(), resettableCredentials: ['password']};
+      const {rerender} = renderWithProviders(<BaseUserDetails user={person} {...props} />);
+
+      fireEvent.click(resetButton('password'));
+      rerender(<BaseUserDetails user={{...person, id: 'u-8'}} {...props} />);
+
+      expect(screen.queryByRole('group')).toBeNull();
+      expect(resetButton('password')).toBeTruthy();
+    });
+
+    it('draws the send in the primary color, while delete stays in the error color', () => {
+      renderWithProviders(
+        <BaseUserDetails
+          user={person}
+          resettableCredentials={['password']}
+          onSendCredentialReset={vi.fn()}
+          onDelete={vi.fn()}
+        />,
+      );
+
+      expect(resetButton('password').className).toMatch(/button__primary/);
+      expect(resetButton('password').querySelector('svg')).not.toBeNull();
+      expect(resetButton('password').className).toMatch(/button__text/);
+      fireEvent.click(resetButton('password'));
+      const confirmButton: HTMLElement = within(screen.getByRole('group')).getByRole('button', {name: 'Confirm'});
+      expect(confirmButton.className).toMatch(/button__primary/);
+      expect(screen.getByRole('button', {name: 'Delete user'}).className).toMatch(/button__error/);
+    });
+
+    it('closes the question on confirm, shows the send loading, and names the credential in the success message', () => {
+      const {rerender} = renderWithProviders(
+        <BaseUserDetails user={person} resettableCredentials={['password']} onSendCredentialReset={vi.fn()} />,
+      );
+
+      fireEvent.click(resetButton('password'));
+      fireEvent.click(screen.getByRole('button', {name: 'Confirm'}));
+      expect(screen.queryByRole('group')).toBeNull();
+      rerender(
+        <BaseUserDetails
+          user={person}
+          resettableCredentials={['password']}
+          onSendCredentialReset={vi.fn()}
+          isSendingCredentialReset
+        />,
+      );
+      expect(resetButton('password').className).toMatch(/button__loading/);
+      expect(resetButton('password')).toHaveProperty('disabled', true);
+      rerender(
+        <BaseUserDetails
+          user={person}
+          resettableCredentials={['password']}
+          onSendCredentialReset={vi.fn()}
+          sentCredentialReset="password"
+        />,
+      );
+
+      expect(screen.queryByRole('button', {name: 'Confirm'})).toBeNull();
+      expect(screen.getByRole('status').textContent).toBe(
+        'Reset link sent for password. The current value no longer works until the user sets a new one.',
+      );
+    });
+
+    it.each<[string, ManagedUser['status']]>([
+      ['suspended', {value: 'SUSPENDED'}],
+      ['expired', {value: 'EXPIRED'} as unknown as ManagedUser['status']],
+    ])('disables the send and says why while the account is %s', (_label, status) => {
+      renderWithProviders(
+        <BaseUserDetails
+          user={{...person, status}}
+          resettableCredentials={['password']}
+          onSendCredentialReset={vi.fn()}
+        />,
+      );
+
+      expect(resetButton('password')).toHaveProperty('disabled', true);
+      const reason: HTMLElement = screen.getByText(
+        "A reset link can't be sent while the account is suspended or expired.",
+      );
+      expect(resetButton('password').getAttribute('aria-describedby')).toBe(reason.id);
+    });
+
+    it('keeps the send for a locked account', () => {
+      renderWithProviders(
+        <BaseUserDetails
+          user={{...person, status: {value: 'LOCKED'}}}
+          resettableCredentials={['password']}
+          onSendCredentialReset={vi.fn()}
+        />,
+      );
+
+      expect(resetButton('password')).toHaveProperty('disabled', false);
+    });
+
+    it.each<[string, Partial<BaseUserDetailsProps>]>([
+      ['no send action is given', {resettableCredentials: ['password']}],
+      ['no credential can be reset', {onSendCredentialReset: vi.fn(), resettableCredentials: []}],
+      [
+        'the user is read-only',
+        {onSendCredentialReset: vi.fn(), resettableCredentials: ['password'], user: {...person, isReadOnly: true}},
+      ],
+    ])('shows no Credentials panel when %s', (_label, props) => {
+      renderWithProviders(<BaseUserDetails user={person} {...props} />);
+
+      expect(screen.queryByText('Credentials')).toBeNull();
+      expect(screen.queryByRole('button', {name: /^Send reset link/})).toBeNull();
+    });
+
+    it('hands a custom render the reset state and a send limited to the offered credentials', () => {
+      const onSendCredentialReset: Mock = vi.fn();
+      let seen: BaseUserDetailsRenderProps | undefined;
+
+      renderWithProviders(
+        <BaseUserDetails
+          user={person}
+          resettableCredentials={['password']}
+          onSendCredentialReset={onSendCredentialReset}
+          isSendingCredentialReset
+          sentCredentialReset="password"
+        >
+          {(props: BaseUserDetailsRenderProps): ReactNode => {
+            seen = props;
+
+            return null;
+          }}
+        </BaseUserDetails>,
+      );
+      seen?.onSendCredentialReset?.('pin');
+      seen?.onSendCredentialReset?.('password');
+
+      expect(seen).toMatchObject({
+        credentialResetHeld: false,
+        isSendingCredentialReset: true,
+        resettableCredentials: ['password'],
+        sentCredentialReset: 'password',
+      });
+      expect(onSendCredentialReset).toHaveBeenCalledTimes(1);
+      expect(onSendCredentialReset).toHaveBeenCalledWith('password');
+    });
+
+    it('withholds the send from a custom render while the account is suspended', () => {
+      let seen: BaseUserDetailsRenderProps | undefined;
+
+      renderWithProviders(
+        <BaseUserDetails
+          user={{...person, status: {value: 'SUSPENDED'}}}
+          resettableCredentials={['password']}
+          onSendCredentialReset={vi.fn()}
+        >
+          {(props: BaseUserDetailsRenderProps): ReactNode => {
+            seen = props;
+
+            return null;
+          }}
+        </BaseUserDetails>,
+      );
+
+      expect(seen?.credentialResetHeld).toBe(true);
+      expect(seen?.resettableCredentials).toEqual(['password']);
+      expect(seen?.onSendCredentialReset).toBeUndefined();
+    });
+  });
+
+  describe('UserDetails', () => {
+    it('offers no reset unless credential reset is on, and reads no configuration for it', async () => {
+      const fetcher: FetcherMock = createServer(person);
+
+      renderWithProviders(<UserDetails userId="u-7" />, {fetcher});
+
+      await screen.findByRole('heading', {name: 'Jane Doe'});
+      await act(async () => {
+        await Promise.all(fetcher.mock.results.map((result) => result.value as Promise<Response>));
+      });
+      expect(screen.queryByText('Credentials')).toBeNull();
+      expect(
+        fetcher.mock.calls.some(
+          ([url]: [string, RequestInit]) => url.includes('/server-config/') || url.includes('/user-types'),
+        ),
+      ).toBe(false);
+    });
+
+    it('lists only the text credentials and starts the reset flow for the confirmed one', async () => {
+      const fetcher: FetcherMock = createServer(person);
+
+      renderWithProviders(<UserDetails userId="u-7" credentialReset />, {fetcher});
+
+      await screen.findByText('Credentials');
+      expect(screen.getAllByRole('button', {name: /^Send reset link/})).toHaveLength(2);
+      expect(screen.queryByText('code', {exact: true})).toBeNull();
+      fireEvent.click(resetButton('password'));
+      fireEvent.click(screen.getByRole('button', {name: 'Confirm'}));
+
+      expect(
+        await screen.findByText(
+          'Reset link sent for password. The current value no longer works until the user sets a new one.',
+        ),
+      ).toBeTruthy();
+      expect(flowStarts(fetcher)).toEqual([
+        {
+          flowType: 'ADMIN_INITIATED',
+          handle: 'admin-reset',
+          inputs: {credential: 'password', subject: 'u-7'},
+          verbose: true,
+        },
+      ]);
+    });
+
+    it('offers no reset when the server names no reset flow', async () => {
+      const fetcher: FetcherMock = createServer(person, undefined, null);
+
+      renderWithProviders(<UserDetails userId="u-7" credentialReset />, {fetcher});
+
+      await screen.findByRole('heading', {name: 'Jane Doe'});
+      await act(async () => {
+        await Promise.all(fetcher.mock.results.map((result) => result.value as Promise<Response>));
+      });
+      expect(screen.queryByText('Credentials')).toBeNull();
+    });
+
+    it('says the reset settings could not be loaded when the server configuration cannot be read', async () => {
+      const fetcher: FetcherMock = createServer(person);
+      const server = fetcher.getMockImplementation()!;
+      fetcher.mockImplementation((url: string, init?: RequestInit) =>
+        url.endsWith('/server-config/flow') ? Promise.resolve(new Response('{}', {status: 500})) : server(url, init),
+      );
+
+      renderWithProviders(<UserDetails userId="u-7" credentialReset />, {fetcher});
+
+      expect(await screen.findByText('The credential reset settings could not be loaded.')).toBeTruthy();
+      expect(screen.queryByText('Credentials')).toBeNull();
+    });
+
+    it('clears the result when the displayed user changes', async () => {
+      const fetcher: FetcherMock = createServer(person);
+      const server = fetcher.getMockImplementation()!;
+      fetcher.mockImplementation((url: string, init?: RequestInit) =>
+        new URL(url).pathname.endsWith('/u-8')
+          ? Promise.resolve(respond({...person, display: 'Another user', id: 'u-8'}))
+          : server(url, init),
+      );
+      const {rerender} = renderWithProviders(<UserDetails userId="u-7" credentialReset />, {fetcher});
+
+      await screen.findByText('Credentials');
+      fireEvent.click(resetButton('password'));
+      fireEvent.click(screen.getByRole('button', {name: 'Confirm'}));
+      expect(await screen.findByText(/Reset link sent/)).toBeTruthy();
+
+      rerender(<UserDetails userId="u-8" credentialReset />);
+      await screen.findByRole('heading', {name: 'Another user'});
+      expect(screen.queryByText(/Reset link sent/)).toBeNull();
+
+      rerender(<UserDetails userId="u-7" credentialReset />);
+      await screen.findByRole('heading', {name: 'Jane Doe'});
+      expect(screen.queryByText(/Reset link sent/)).toBeNull();
+    });
+
+    it('runs one send at a time, and one still running when the user changes leaves no result', async () => {
+      const fetcher: FetcherMock = createServer(person);
+      const server = fetcher.getMockImplementation()!;
+      let finish: (response: Response) => void = () => undefined;
+      fetcher.mockImplementation((url: string, init?: RequestInit) => {
+        if (url === `${baseUrl}/flow/execute`) {
+          return new Promise<Response>((resolve: (response: Response) => void) => {
+            finish = resolve;
+          });
+        }
+        return new URL(url).pathname.endsWith('/u-8')
+          ? Promise.resolve(respond({...person, display: 'Another user', id: 'u-8'}))
+          : server(url, init);
+      });
+      let send: ((credential: string) => void) | undefined;
+      const view = (userId: string): ReactElement => (
+        <UserDetails userId={userId} credentialReset>
+          {(state: BaseUserDetailsRenderProps): ReactNode => {
+            send = state.onSendCredentialReset;
+            return <p>{state.sentCredentialReset ? 'sent' : state.displayName}</p>;
+          }}
+        </UserDetails>
+      );
+      const {rerender} = renderWithProviders(view('u-7'), {fetcher});
+
+      await waitFor(() => expect(send).toBeDefined());
+      act(() => {
+        send!('password');
+        send!('pin');
+      });
+      act(() => send!('password'));
+      expect(flowStarts(fetcher)).toHaveLength(1);
+
+      rerender(view('u-8'));
+      await screen.findByText('Another user');
+      await act(async () => finish(respond(linkSent)));
+      expect(screen.queryByText('sent')).toBeNull();
+
+      act(() => send!('password'));
+      expect(flowStarts(fetcher)).toHaveLength(2);
+    });
+
+    it.each<[string, Response, string]>([
+      [
+        'a refused step',
+        respond({error: {code: 'FET-1114', message: {defaultValue: 'Suspended'}}, flowStatus: 'ERROR'}),
+        'Could not send the reset link. Please try again.',
+      ],
+      [
+        'an email that was not sent',
+        respond({data: {additionalData: {emailSent: 'false'}}, flowStatus: 'INCOMPLETE'}),
+        'Could not send the reset link. Please try again.',
+      ],
+      ['a token without the permission', respond({code: 'FES-1019'}, 403), 'You do not have permission to do this.'],
+    ])('shows a translated message for %s', async (_label, start, message) => {
+      const fetcher: FetcherMock = createServer(person, start);
+
+      renderWithProviders(<UserDetails userId="u-7" credentialReset />, {fetcher});
+      await screen.findByText('Credentials');
+      fireEvent.click(resetButton('password'));
+      fireEvent.click(screen.getByRole('button', {name: 'Confirm'}));
+
+      expect((await screen.findByRole('alert')).textContent).toBe(message);
+      expect(screen.queryByText(/Reset link sent/)).toBeNull();
     });
   });
 });

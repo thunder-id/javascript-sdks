@@ -348,7 +348,8 @@ const BaseAcceptInvite: Component = defineComponent({
         if (!flowId || !inviteToken) {
           isValidatingToken.value = false;
           isTokenInvalid.value = true;
-          handleError(new Error('Invalid invite link. Missing flowId or inviteToken.'));
+          // Developer detail; the user sees the translated message.
+          props.onError?.(new Error('Invalid invite link. Missing flowId or inviteToken.'));
           return;
         }
 
@@ -449,7 +450,7 @@ const BaseAcceptInvite: Component = defineComponent({
         return h(Card, {class: containerClass, variant: props.variant}, () =>
           h('div', {style: 'display:flex;flex-direction:column;align-items:center;gap:1rem;padding:2rem'}, [
             h(Spinner),
-            h(Typography, {variant: 'body1'}, () => 'Validating your invite link...'),
+            h(Typography, {variant: 'body1'}, () => t('flow.link.validating')),
           ]),
         );
       }
@@ -458,17 +459,15 @@ const BaseAcceptInvite: Component = defineComponent({
       if (isTokenInvalid.value) {
         return h(Card, {class: containerClass, variant: props.variant}, () => [
           h('div', {style: 'padding:1rem'}, [
-            h(Typography, {variant: 'h5'}, () => 'Invalid Invite Link'),
+            h(Typography, {variant: 'h5'}, () => t('flow.link.invalid.title')),
             h(
               Alert,
               {style: 'margin-top:1rem', variant: 'error'},
-              () =>
-                apiError.value?.message ||
-                'This invite link is invalid or has expired. Please contact your administrator for a new invite.',
+              () => apiError.value?.message || t('flow.link.invalid.description'),
             ),
             props.onGoToSignIn
               ? h('div', {style: 'display:flex;justify-content:center;margin-top:1.5rem'}, [
-                  h(Button, {onClick: props.onGoToSignIn, variant: 'outline'}, () => 'Go to Sign In'),
+                  h(Button, {onClick: props.onGoToSignIn, variant: 'outline'}, () => t('elements.buttons.signin.text')),
                 ])
               : null,
           ]),
@@ -479,15 +478,11 @@ const BaseAcceptInvite: Component = defineComponent({
       if (isComplete.value) {
         return h(Card, {class: containerClass, variant: props.variant}, () => [
           h('div', {style: 'padding:1rem'}, [
-            h(Typography, {variant: 'h5'}, () => 'Account Setup Complete!'),
-            h(
-              Alert,
-              {style: 'margin-top:1rem', variant: 'success'},
-              () => 'Your account has been successfully set up. You can now sign in with your credentials.',
-            ),
+            h(Typography, {variant: 'h5'}, () => t('flow.link.complete.title')),
+            h(Alert, {style: 'margin-top:1rem', variant: 'success'}, () => t('flow.link.complete.description')),
             props.onGoToSignIn
               ? h('div', {style: 'display:flex;justify-content:center;margin-top:1.5rem'}, [
-                  h(Button, {onClick: props.onGoToSignIn, variant: 'solid'}, () => 'Sign In'),
+                  h(Button, {onClick: props.onGoToSignIn, variant: 'solid'}, () => t('elements.buttons.signin.text')),
                 ])
               : null,
           ]),
@@ -544,7 +539,7 @@ const BaseAcceptInvite: Component = defineComponent({
             if (renderedComponents.length > 0) {
               formContent.push(renderedComponents);
             } else if (!isLoading.value) {
-              formContent.push(h(Alert, {variant: 'warning'}, () => 'No form components available'));
+              formContent.push(h(Alert, {variant: 'warning'}, () => t('flow.link.empty')));
             }
 
             if (isLoading.value) {
@@ -557,11 +552,9 @@ const BaseAcceptInvite: Component = defineComponent({
         props.onGoToSignIn
           ? h('div', {style: 'margin-top:1.5rem;text-align:center;padding:0 1rem 1rem'}, [
               h(Typography, {variant: 'body2'}, () => [
-                'Already have an account? ',
-                h(
-                  Button,
-                  {onClick: props.onGoToSignIn, style: 'min-width:auto;padding:0', variant: 'text'},
-                  () => 'Sign In',
+                `${t('flow.link.signin_prompt')} `,
+                h(Button, {onClick: props.onGoToSignIn, style: 'min-width:auto;padding:0', variant: 'text'}, () =>
+                  t('elements.buttons.signin.text'),
                 ),
               ]),
             ])

@@ -496,6 +496,7 @@ const STORIES: ComponentDef[] = [
                 'deletable',
                 'lifecycleActions',
                 'attributeVerification',
+                'credentialReset',
                 'administrationMode',
               ),
               {extra: ['onDeleted={backToList}']},
@@ -515,6 +516,13 @@ const STORIES: ComponentDef[] = [
                 ...(bool(args, 'attributeVerification')
                   ? ['onSendVerification={sendVerificationLink}', 'sentVerification={sentVerification}']
                   : []),
+                ...(bool(args, 'credentialReset')
+                  ? [
+                      "resettableCredentials={['password']}",
+                      'onSendCredentialReset={sendResetLink}',
+                      'sentCredentialReset={sentCredentialReset}',
+                    ]
+                  : []),
               ],
             }),
           },
@@ -533,6 +541,19 @@ const STORIES: ComponentDef[] = [
         control: 'bool',
         description: "Offers a verification link for the user's unverified email (onSendVerification).",
         name: 'attributeVerification',
+        type: 'boolean',
+      },
+      {
+        control: 'bool',
+        description:
+          'Offers a link to set a new password, which stops the current one working (onSendCredentialReset).',
+        name: 'credentialReset',
+        type: 'boolean',
+      },
+      {
+        control: 'bool',
+        description: 'Shows the message for a sent reset link (sentCredentialReset, base only).',
+        name: 'resetLinkSent',
         type: 'boolean',
       },
       {
@@ -565,6 +586,7 @@ const STORIES: ComponentDef[] = [
     defaults: {
       administrationMode: 'native',
       attributeVerification: true,
+      credentialReset: true,
       deletable: true,
       editable: true,
       emailVerified: false,
@@ -572,6 +594,7 @@ const STORIES: ComponentDef[] = [
       isLoading: false,
       lifecycleActions: true,
       linkSent: false,
+      resetLinkSent: false,
       source: 'base',
       status: 'LOCKED',
       userId: '',
@@ -592,6 +615,7 @@ const STORIES: ComponentDef[] = [
               deletable={bool(args, 'deletable')}
               lifecycleActions={bool(args, 'lifecycleActions')}
               attributeVerification={bool(args, 'attributeVerification')}
+              credentialReset={bool(args, 'credentialReset')}
               administrationMode={str(args, 'administrationMode') as AdministrationMode}
               onDeleted={() => action('onDeleted')}
             />
@@ -617,6 +641,13 @@ const STORIES: ComponentDef[] = [
             sentVerification={
               bool(args, 'linkSent') ? {channel: 'email', emailSent: true, maskedDestination: 'l•••@acme.io'} : null
             }
+            resettableCredentials={['password']}
+            onSendCredentialReset={
+              bool(args, 'credentialReset')
+                ? (credential: string) => action('onSendCredentialReset', credential)
+                : undefined
+            }
+            sentCredentialReset={bool(args, 'resetLinkSent') ? 'password' : null}
             lifecycleActions={getAccountLifecycleActions('user', status, ALL_USER_LIFECYCLE_FLOWS)}
             onLifecycleAction={
               bool(args, 'lifecycleActions')
@@ -640,11 +671,18 @@ const STORIES: ComponentDef[] = [
     stories: [
       {id: 'base', name: 'Sample user'},
       {
-        args: {attributeVerification: false, deletable: false, editable: false, lifecycleActions: false},
+        args: {
+          attributeVerification: false,
+          credentialReset: false,
+          deletable: false,
+          editable: false,
+          lifecycleActions: false,
+        },
         id: 'readonly',
         name: 'Read only',
       },
       {args: {linkSent: true}, id: 'verification-sent', name: 'Verification link sent'},
+      {args: {resetLinkSent: true}, id: 'reset-link-sent', name: 'Reset link sent'},
       {args: {emailVerified: true}, id: 'email-verified', name: 'Email verified'},
       {args: {status: 'SUSPENDED'}, id: 'suspended', name: 'Suspended'},
       {args: {isLoading: true}, id: 'loading', name: 'Loading'},

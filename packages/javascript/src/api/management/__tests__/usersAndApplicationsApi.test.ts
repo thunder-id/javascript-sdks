@@ -34,6 +34,7 @@ import getUsersByPath from '../users/getUsersByPath';
 import getUserSharingPolicies from '../users/getUserSharingPolicies';
 import getUserSharingPolicy from '../users/getUserSharingPolicy';
 import sendUserAttributeVerification from '../users/sendUserAttributeVerification';
+import sendUserCredentialReset from '../users/sendUserCredentialReset';
 import suspendUser from '../users/suspendUser';
 import unlockUser from '../users/unlockUser';
 import unsuspendUser from '../users/unsuspendUser';
@@ -459,5 +460,152 @@ describe('sendUserAttributeVerification', () => {
         userId: 'u-1',
       }),
     ).rejects.toMatchObject({code: 'sendUserAttributeVerification-ValidationError-003'});
+  });
+});
+
+describe('sendUserCredentialReset', () => {
+  const linkSent: unknown = {
+    data: {additionalData: {emailSent: 'true'}},
+    executionId: 'exec-1',
+    flowStatus: 'INCOMPLETE',
+    type: 'VIEW',
+  };
+
+  const configServer = (handle?: string): FetcherMock =>
+    vi
+      .fn<ApiFetcher>()
+      .mockImplementation((url: string) =>
+        Promise.resolve(
+          url === `${baseUrl}/server-config/flow`
+            ? respond({merged: handle ? {adminUserCredentialResetFlow: {defaultHandle: handle}} : {}})
+            : respond(linkSent),
+        ),
+      );
+
+  it('starts the flow the server configures for the user and the credential', async () => {
+    const fetcher: FetcherMock = configServer('admin-reset');
+
+    await expect(
+      sendUserCredentialReset({
+        baseUrl,
+        credential: 'password',
+        fetcher,
+        headers: {Authorization: 'Bearer admin-token'},
+        userId: 'u-1',
+      }),
+    ).resolves.toBeUndefined();
+    expect(requests(fetcher)).toEqual([
+      {method: 'GET', url: `${baseUrl}/server-config/flow`},
+      {
+        body: {
+          flowType: 'ADMIN_INITIATED',
+          handle: 'admin-reset',
+          inputs: {credential: 'password', subject: 'u-1'},
+          verbose: true,
+        },
+        method: 'POST',
+        url: `${baseUrl}/flow/execute`,
+      },
+    ]);
+    expect(fetcher.mock.calls[0][1]?.headers).toMatchObject({Authorization: 'Bearer admin-token'});
+    expect(fetcher.mock.calls[1][1]?.headers).toMatchObject({Authorization: 'Bearer admin-token'});
+  });
+
+  it('fails as not configured when the server names no flow, and starts nothing', async () => {
+    const fetcher: FetcherMock = configServer();
+    const error: unknown = await sendUserCredentialReset({
+      baseUrl,
+      credential: 'password',
+      fetcher,
+      userId: 'u-1',
+    }).catch((caught: unknown) => caught);
+
+    expect(error).toBeInstanceOf(AdministrationFlowError);
+    expect(error).toMatchObject({code: 'sendUserCredentialReset-NotConfiguredError-001'});
+    expect(requests(fetcher).map((request) => request.url)).toEqual([`${baseUrl}/server-config/flow`]);
+  });
+
+  it('runs the flow the caller names without reading the configuration, at the server even when given a collection URL', async () => {
+    const fetcher: FetcherMock = configServer('admin-reset');
+
+    await sendUserCredentialReset({
+      baseUrl,
+      credential: 'pin',
+      fetcher,
+      handle: 'custom-reset-flow',
+      url: `${baseUrl}/users`,
+      userId: 'u-1',
+    });
+
+    expect(requests(fetcher)).toHaveLength(1);
+    expect(requests(fetcher)[0]).toMatchObject({
+      body: {handle: 'custom-reset-flow', inputs: {credential: 'pin', subject: 'u-1'}},
+      url: `${baseUrl}/flow/execute`,
+    });
+  });
+
+  it('passes the refused step code through', async () => {
+    const fetcher: FetcherMock = vi.fn<ApiFetcher>().mockResolvedValue(
+      respond({
+        error: {code: 'FET-1114', message: {defaultValue: 'The account is suspended'}},
+        flowStatus: 'ERROR',
+      }),
+    );
+    const error: unknown = await sendUserCredentialReset({
+      baseUrl,
+      credential: 'password',
+      fetcher,
+      handle: 'admin-reset',
+      userId: 'u-1',
+    }).catch((caught: unknown) => caught);
+
+    expect(error).toBeInstanceOf(AdministrationFlowError);
+    expect(error).toMatchObject({code: 'FET-1114', flowError: {code: 'FET-1114'}, message: 'The account is suspended'});
+  });
+
+  it.each<[string, unknown]>([
+    ['an email step that sent nothing', {data: {additionalData: {emailSent: 'false'}}, flowStatus: 'INCOMPLETE'}],
+    ['a step that asks for input', {data: {additionalData: {}}, flowStatus: 'INCOMPLETE'}],
+    ['a completed flow', {data: {additionalData: {emailSent: 'true'}}, flowStatus: 'COMPLETE'}],
+  ])('fails on %s, since no link was reported sent', async (_label, body) => {
+    const fetcher: FetcherMock = vi.fn<ApiFetcher>().mockResolvedValue(respond(body));
+
+    await expect(
+      sendUserCredentialReset({baseUrl, credential: 'password', fetcher, handle: 'admin-reset', userId: 'u-1'}),
+    ).rejects.toMatchObject({code: 'sendUserCredentialReset-NotSentError-001'});
+  });
+
+  it('keeps an HTTP refusal of the start, such as a token without the permission', async () => {
+    const fetcher: FetcherMock = vi
+      .fn<ApiFetcher>()
+      .mockResolvedValue(respond({code: 'FES-1019', message: 'Forbidden'}, 403, 'Forbidden'));
+
+    await expect(
+      sendUserCredentialReset({baseUrl, credential: 'password', fetcher, handle: 'admin-reset', userId: 'u-1'}),
+    ).rejects.toMatchObject({code: 'sendUserCredentialReset-ForbiddenError-001', statusCode: 403});
+  });
+
+  it.each<[string, string, string]>([
+    ['a blank user', '', 'password'],
+    ['a blank credential', 'u-1', ' '],
+  ])('refuses %s before calling the server', async (_label, userId, credential) => {
+    const fetcher: FetcherMock = vi.fn<ApiFetcher>();
+
+    await expect(sendUserCredentialReset({baseUrl, credential, fetcher, userId})).rejects.toMatchObject({
+      code: 'sendUserCredentialReset-ValidationError-002',
+    });
+    expect(fetcher).not.toHaveBeenCalled();
+  });
+
+  it('needs the server URL', async () => {
+    await expect(
+      sendUserCredentialReset({
+        credential: 'password',
+        fetcher: vi.fn<ApiFetcher>(),
+        handle: 'admin-reset',
+        url: `${baseUrl}/users`,
+        userId: 'u-1',
+      }),
+    ).rejects.toMatchObject({code: 'sendUserCredentialReset-ValidationError-003'});
   });
 });

@@ -200,6 +200,13 @@ const ATTRIBUTE_VERIFICATION: PropControl = {
   type: 'boolean',
 };
 
+const CREDENTIAL_RESET: PropControl = {
+  control: 'bool',
+  description: 'Offers a link to set a new password, which stops the current one working (live only).',
+  name: 'credentialReset',
+  type: 'boolean',
+};
+
 const SECRET_REGENERABLE: PropControl = {
   control: 'bool',
   description: 'Shows the regenerate client secret action (live only).',
@@ -367,13 +374,17 @@ export const ADMIN_COMPONENTS: ComponentDef[] = [
       'onDelete={handleDelete}',
       'onSendVerification={handleSendVerification}',
       'sentVerification={sentVerification}',
+      "resettableCredentials={['password']}",
+      'onSendCredentialReset={handleSendCredentialReset}',
+      'sentCredentialReset={sentCredentialReset}',
     ],
-    baseOnly: ['emailVerified', 'linkSent'],
+    baseOnly: ['emailVerified', 'linkSent', 'resetLinkSent'],
     controls: [
       idControl('userId', 'UserList'),
       EDITABLE,
       DELETABLE,
       ATTRIBUTE_VERIFICATION,
+      CREDENTIAL_RESET,
       {
         control: 'bool',
         description: "Whether the sample user's email is verified (base only).",
@@ -386,18 +397,26 @@ export const ADMIN_COMPONENTS: ComponentDef[] = [
         name: 'linkSent',
         type: 'boolean',
       },
+      {
+        control: 'bool',
+        description: 'Shows the message for a sent reset link (sentCredentialReset, base only).',
+        name: 'resetLinkSent',
+        type: 'boolean',
+      },
     ],
     defaults: {
       attributeVerification: false,
+      credentialReset: false,
       deletable: false,
       editable: false,
       emailVerified: false,
       linkSent: false,
+      resetLinkSent: false,
       userId: '',
     },
     id: 'UserDetails',
     liveExtra: ['onDeleted={handleDeleted}'],
-    liveOnly: ['userId', 'editable', 'deletable', 'attributeVerification'],
+    liveOnly: ['userId', 'editable', 'deletable', 'attributeVerification', 'credentialReset'],
     name: 'UserDetails',
     renderBase: (args: Args, action: Action) => (
       <BaseUserDetails
@@ -412,6 +431,9 @@ export const ADMIN_COMPONENTS: ComponentDef[] = [
         sentVerification={
           bool(args, 'linkSent') ? {channel: 'email', emailSent: true, maskedDestination: 'l•••@acme.io'} : null
         }
+        resettableCredentials={['password']}
+        onSendCredentialReset={(credential: string) => action('onSendCredentialReset', credential)}
+        sentCredentialReset={bool(args, 'resetLinkSent') ? 'password' : null}
       />
     ),
     renderLive: (args: Args, action: Action) =>
@@ -422,6 +444,7 @@ export const ADMIN_COMPONENTS: ComponentDef[] = [
           editable={bool(args, 'editable')}
           deletable={bool(args, 'deletable')}
           attributeVerification={bool(args, 'attributeVerification')}
+          credentialReset={bool(args, 'credentialReset')}
           onDeleted={() => action('onDeleted')}
         />
       ) : (
@@ -430,6 +453,7 @@ export const ADMIN_COMPONENTS: ComponentDef[] = [
     stories: [
       STORIES[0],
       {args: {linkSent: true}, id: 'verification-sent', name: 'Verification link sent'},
+      {args: {resetLinkSent: true}, id: 'reset-link-sent', name: 'Reset link sent'},
       {args: {emailVerified: true}, id: 'email-verified', name: 'Email verified'},
       STORIES[1],
     ],

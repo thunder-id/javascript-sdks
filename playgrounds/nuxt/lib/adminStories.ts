@@ -801,7 +801,7 @@ const applicationDetailsDef = (spec: DetailsSpec): ComponentDef => {
   };
 };
 
-/** The user details story plus administrator-initiated email verification on both variants. */
+/** The user details story plus administrator-initiated email verification and credential reset on both variants. */
 const userDetailsDef = (spec: DetailsSpec): ComponentDef => {
   const def: ComponentDef = detailsDef(spec);
   const stateCount: number = STATE_CONTROLS.length;
@@ -812,6 +812,7 @@ const userDetailsDef = (spec: DetailsSpec): ComponentDef => {
       if (isLive(args)) return def.code(args);
 
       const verify: boolean = bool(args, 'attributeVerification');
+      const reset: boolean = bool(args, 'credentialReset');
 
       return {
         imports: [],
@@ -820,16 +821,29 @@ const userDetailsDef = (spec: DetailsSpec): ComponentDef => {
           ...(verify
             ? ['const sentVerification = ref(null);', 'const handleSendVerification = (attribute: string): void => {};']
             : []),
+          ...(reset
+            ? [
+                'const sentCredentialReset = ref<string | null>(null);',
+                'const handleSendCredentialReset = (credential: string): void => {};',
+              ]
+            : []),
         ],
         template: tag(
           `Base${spec.name}`,
-          omit(args, 'source', 'resourceId', 'emailVerified', 'linkSent', ...spec.liveFlags),
+          omit(args, 'source', 'resourceId', 'emailVerified', 'linkSent', 'resetLinkSent', ...spec.liveFlags),
           {
             extra: [
               ...spec.baseExtra,
               '@delete="handleDelete"',
               ...(verify
                 ? ['@send-verification="handleSendVerification"', ':sent-verification="sentVerification"']
+                : []),
+              ...(reset
+                ? [
+                    `:resettable-credentials="['password']"`,
+                    '@send-credential-reset="handleSendCredentialReset"',
+                    ':sent-credential-reset="sentCredentialReset"',
+                  ]
                 : []),
             ],
           },
@@ -843,7 +857,13 @@ const userDetailsDef = (spec: DetailsSpec): ComponentDef => {
               ...control,
               description: "Offers a verification link for the user's unverified email (`@send-verification`).",
             }
-          : control,
+          : control.name === 'credentialReset'
+            ? {
+                ...control,
+                description:
+                  'Offers a link to set a new password, which stops the current one working (`@send-credential-reset`).',
+              }
+            : control,
       ),
       {
         control: 'bool',
@@ -857,9 +877,22 @@ const userDetailsDef = (spec: DetailsSpec): ComponentDef => {
         name: 'linkSent',
         type: 'boolean',
       },
+      {
+        control: 'bool',
+        description: 'Shows the message for a sent reset link (`sentCredentialReset`, base only).',
+        name: 'resetLinkSent',
+        type: 'boolean',
+      },
       ...def.controls.slice(-stateCount),
     ],
-    defaults: {...def.defaults, attributeVerification: true, emailVerified: false, linkSent: false},
+    defaults: {
+      ...def.defaults,
+      attributeVerification: true,
+      credentialReset: true,
+      emailVerified: false,
+      linkSent: false,
+      resetLinkSent: false,
+    },
     render: (args: Args, action: Action) =>
       isLive(args)
         ? def.render(args, action)
@@ -869,10 +902,15 @@ const userDetailsDef = (spec: DetailsSpec): ComponentDef => {
               ...spec.baseProps,
               ...stateProps(args),
               onDelete: () => action('delete'),
+              onSendCredentialReset: bool(args, 'credentialReset')
+                ? (credential: string) => action('send-credential-reset', credential)
+                : undefined,
               onSendVerification: bool(args, 'attributeVerification')
                 ? (attribute: string) => action('send-verification', attribute)
                 : undefined,
               onUpdate: (attributes: unknown) => action('update', JSON.stringify(attributes)),
+              resettableCredentials: ['password'],
+              sentCredentialReset: bool(args, 'resetLinkSent') ? 'password' : null,
               sentVerification: bool(args, 'linkSent')
                 ? {channel: 'email', emailSent: true, maskedDestination: 'l•••@acme.io'}
                 : null,
@@ -885,6 +923,7 @@ const userDetailsDef = (spec: DetailsSpec): ComponentDef => {
     stories: [
       def.stories[0],
       {args: {linkSent: true}, id: 'verification-sent', name: 'Verification link sent'},
+      {args: {resetLinkSent: true}, id: 'reset-link-sent', name: 'Reset link sent'},
       {args: {emailVerified: true}, id: 'email-verified', name: 'Email verified'},
       ...def.stories.slice(1),
     ],
@@ -1049,7 +1088,7 @@ export const ADMIN_COMPONENTS: ComponentDef[] = [
     id: 'userdetails',
     idProp: 'userId',
     live: UserDetails,
-    liveFlags: ['editable', 'deletable', 'attributeVerification'],
+    liveFlags: ['editable', 'deletable', 'attributeVerification', 'credentialReset'],
     name: 'UserDetails',
   }),
   listDef({

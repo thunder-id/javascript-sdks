@@ -710,7 +710,8 @@ const BaseAcceptInvite: FC<BaseAcceptInviteProps> = ({
     if (!executionId || !inviteToken) {
       setIsValidatingToken(false);
       setIsTokenInvalid(true);
-      handleError(new Error('Invalid invite link. Missing executionId or inviteToken.'));
+      // Developer detail; the user sees the translated message.
+      onError?.(new Error('Invalid invite link. Missing executionId or inviteToken.'));
       return;
     }
 
@@ -762,7 +763,7 @@ const BaseAcceptInvite: FC<BaseAcceptInviteProps> = ({
         setIsValidatingToken(false);
       }
     })();
-  }, [executionId, inviteToken, onSubmit, onFlowChange, handleError, normalizeFlowResponseLocal]);
+  }, [executionId, inviteToken, onSubmit, onFlowChange, onError, handleError, normalizeFlowResponseLocal]);
 
   /**
    * Extract title and subtitle from components.
@@ -839,7 +840,7 @@ const BaseAcceptInvite: FC<BaseAcceptInviteProps> = ({
         <CardPrimitive.Content>
           <div className={(styles as Record<string, string>)['tokenValidationContainer']}>
             <Spinner size="medium" />
-            <Typography variant="body1">Validating your invite link...</Typography>
+            <Typography variant="body1">{t('flow.link.validating')}</Typography>
           </div>
         </CardPrimitive.Content>
       </CardPrimitive>
@@ -852,21 +853,19 @@ const BaseAcceptInvite: FC<BaseAcceptInviteProps> = ({
       <CardPrimitive className={cx(className, styles.card)} variant={variant}>
         <CardPrimitive.Header className={styles.header}>
           <CardPrimitive.Title level={2} className={styles.title}>
-            Invalid Invite Link
+            {t('flow.link.invalid.title')}
           </CardPrimitive.Title>
         </CardPrimitive.Header>
         <CardPrimitive.Content>
           <AlertPrimitive variant="error">
-            <AlertPrimitive.Title>Unable to verify invite</AlertPrimitive.Title>
             <AlertPrimitive.Description>
-              {apiError?.message ||
-                'This invite link is invalid or has expired. Please contact your administrator for a new invite.'}
+              {apiError?.message || t('flow.link.invalid.description')}
             </AlertPrimitive.Description>
           </AlertPrimitive>
           {onGoToSignIn && (
             <div className={(styles as Record<string, string>)['goToSignInContainer']}>
               <Button variant="outline" onClick={onGoToSignIn}>
-                Go to Sign In
+                {t('elements.buttons.signin.text')}
               </Button>
             </div>
           )}
@@ -925,7 +924,7 @@ const BaseAcceptInvite: FC<BaseAcceptInviteProps> = ({
               )
             : !isLoading && (
                 <AlertPrimitive variant="warning">
-                  <Typography variant="body1">No form components available</Typography>
+                  <Typography variant="body1">{t('flow.link.empty')}</Typography>
                 </AlertPrimitive>
               )}
           {isLoading && (
@@ -937,13 +936,13 @@ const BaseAcceptInvite: FC<BaseAcceptInviteProps> = ({
         {onGoToSignIn && (
           <div className={(styles as Record<string, string>)['alreadyHaveAccountContainer']}>
             <Typography variant="body2">
-              Already have an account?{' '}
+              {t('flow.link.signin_prompt')}{' '}
               <Button
                 variant="text"
                 onClick={onGoToSignIn}
                 className={(styles as Record<string, string>)['signInInlineButton']}
               >
-                Sign In
+                {t('elements.buttons.signin.text')}
               </Button>
             </Typography>
           </div>

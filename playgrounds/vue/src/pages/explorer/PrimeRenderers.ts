@@ -163,6 +163,26 @@ export const userCard = (state: BaseUserDetailsRenderProps): VNode =>
                 : null,
             ]),
           ),
+          state.sentCredentialReset
+            ? h(Message, {severity: 'success'}, {default: () => `Reset link sent for ${state.sentCredentialReset}`})
+            : null,
+          ...(state.onSendCredentialReset
+            ? state.resettableCredentials.map((name: string) =>
+                h(Button, {
+                  key: `reset-${name}`,
+                  label: `Reset ${name}`,
+                  loading: state.isSendingCredentialReset,
+                  // The current value stops working once the link is sent, so ask first.
+                  onClick: (): void => {
+                    if (window.confirm(`Send a reset link? The current ${name} stops working.`)) {
+                      state.onSendCredentialReset?.(name);
+                    }
+                  },
+                  size: 'small',
+                  text: true,
+                }),
+              )
+            : []),
           h(
             'div',
             {class: 'pg-prime-chips'},

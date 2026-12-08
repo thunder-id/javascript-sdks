@@ -25,6 +25,7 @@ const AdministrationModes: {
 export const AdministrationFlowConfigKey: {
   ACTION_DELETION: 'actionDeletionFlow';
   ADMIN_ATTRIBUTE_VERIFICATION: 'adminAttributeVerificationFlow';
+  ADMIN_USER_CREDENTIAL_RESET: 'adminUserCredentialResetFlow';
   AGENT_SUSPEND: 'agentSuspendFlow';
   AGENT_UNLOCK: 'agentUnlockFlow';
   AGENT_UNSUSPEND: 'agentUnsuspendFlow';
@@ -44,6 +45,7 @@ export const AdministrationFlowConfigKey: {
 } = {
   ACTION_DELETION: 'actionDeletionFlow',
   ADMIN_ATTRIBUTE_VERIFICATION: 'adminAttributeVerificationFlow',
+  ADMIN_USER_CREDENTIAL_RESET: 'adminUserCredentialResetFlow',
   AGENT_SUSPEND: 'agentSuspendFlow',
   AGENT_UNLOCK: 'agentUnlockFlow',
   AGENT_UNSUSPEND: 'agentUnsuspendFlow',
@@ -95,6 +97,7 @@ export const AdministrationFlowInput: {
   ACTION: 'targetActionId';
   APPLICATION: 'targetApplicationId';
   ASSIGNEE: 'targetAssigneeId';
+  CREDENTIAL: 'credential';
   GROUP: 'targetGroupId';
   MEMBER: 'targetMemberId';
   OPERATOR_NOTE: 'operatorNote';
@@ -107,6 +110,7 @@ export const AdministrationFlowInput: {
   ACTION: 'targetActionId',
   APPLICATION: 'targetApplicationId',
   ASSIGNEE: 'targetAssigneeId',
+  CREDENTIAL: 'credential',
   GROUP: 'targetGroupId',
   MEMBER: 'targetMemberId',
   OPERATOR_NOTE: 'operatorNote',

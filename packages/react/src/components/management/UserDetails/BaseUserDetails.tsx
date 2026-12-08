@@ -5,6 +5,7 @@ import {
   AccountLifecycleAction,
   EntityTypeSchema,
   hasAdminVerificationStatus,
+  isAdminCredentialResetHeld,
   isAdminVerifiableAttribute,
   resolveManagedIdentityName,
   ManagedUser,
@@ -35,6 +36,10 @@ export interface BaseUserDetailsRenderProps {
    */
   attributes: Record<string, unknown>;
   /**
+   * Whether a credential reset link cannot be sent now, because the account is suspended or expired.
+   */
+  credentialResetHeld: boolean;
+  /**
    * The user's display name, or an empty string while there is no user.
    */
   displayName: string;
@@ -43,6 +48,7 @@ export interface BaseUserDetailsRenderProps {
   isDeleting: boolean;
   isLoading: boolean;
   isRunningLifecycleAction: boolean;
+  isSendingCredentialReset: boolean;
   isSendingVerification: boolean;
   isUpdating: boolean;
   /**
@@ -59,6 +65,12 @@ export interface BaseUserDetailsRenderProps {
    */
   onLifecycleAction?: (action: AccountLifecycleAction, operatorNote?: string) => void;
   /**
+   * Sends the user a link to set a new value for the given credential, which stops working once the link is
+   * sent. Confirm with the administrator first. Undefined when sending is not allowed, including for
+   * read-only users and while the account is suspended or expired.
+   */
+  onSendCredentialReset?: (credential: string) => void;
+  /**
    * Sends the user a link to verify the given attribute. Undefined when sending is not allowed, including
    * for read-only users.
    */
@@ -67,6 +79,14 @@ export interface BaseUserDetailsRenderProps {
    * Saves the given attributes. Undefined when editing is not allowed, including for read-only users.
    */
   onUpdate?: (attributes: Record<string, unknown>) => void;
+  /**
+   * The credentials a reset link can be sent for. Empty when sending is not allowed.
+   */
+  resettableCredentials: string[];
+  /**
+   * The credential the last reset link was sent for.
+   */
+  sentCredentialReset: string | null;
   /**
    * What the last sent verification link reported, such as its masked destination.
    */
@@ -108,6 +128,7 @@ export interface BaseUserDetailsProps {
   isDeleting?: boolean;
   isLoading?: boolean;
   isRunningLifecycleAction?: boolean;
+  isSendingCredentialReset?: boolean;
   isSendingVerification?: boolean;
   isUpdating?: boolean;
   /**
@@ -125,6 +146,12 @@ export interface BaseUserDetailsProps {
    */
   onLifecycleAction?: (action: AccountLifecycleAction, operatorNote?: string) => void;
   /**
+   * Sends the user a link to set a new value for a credential. The Credentials panel is shown, for a user
+   * that is not read-only, only when this is given with `resettableCredentials`. Each send asks for
+   * confirmation first, and the action is disabled while the account is suspended or expired.
+   */
+  onSendCredentialReset?: (credential: string) => void;
+  /**
    * Sends the user a link to verify an attribute. The send action is shown, for an unverified email of a
    * user that is not read-only, only when this is given.
    */
@@ -135,6 +162,15 @@ export interface BaseUserDetailsProps {
    */
   onUpdate?: (attributes: Record<string, unknown>) => void;
   preferences?: Preferences;
+  /**
+   * The credentials a reset link can be sent for, such as those `getAdminResettableCredentials` finds in
+   * the user type's schema.
+   */
+  resettableCredentials?: string[];
+  /**
+   * The credential the last reset link was sent for. A success message names it.
+   */
+  sentCredentialReset?: string | null;
   /**
    * What the last sent verification link reported. Its masked destination is shown in a success message.
    */
@@ -166,14 +202,18 @@ const BaseUserDetails: FC<BaseUserDetailsProps> = ({
   isDeleting = false,
   isLoading = false,
   isRunningLifecycleAction = false,
+  isSendingCredentialReset = false,
   isSendingVerification = false,
   isUpdating = false,
   lifecycleActions = [],
   onDelete,
   onLifecycleAction,
+  onSendCredentialReset,
   onSendVerification,
   onUpdate,
   preferences,
+  resettableCredentials = [],
+  sentCredentialReset = null,
   sentVerification = null,
   user,
   userSchema,
@@ -191,6 +231,10 @@ const BaseUserDetails: FC<BaseUserDetailsProps> = ({
   const verificationStatusAttributes: string[] = visibleAttributeNames.filter((name: string) =>
     hasAdminVerificationStatus(user, name, userSchema),
   );
+  const credentialResetHeld: boolean = isAdminCredentialResetHeld(user?.status?.value);
+  // From the user ID, not useId, which React 16 and 17 lack.
+  const credentialHeldId = `credential-held-${user?.id ?? ''}`;
+  const offeredCredentials: string[] = onSendCredentialReset && user && !user.isReadOnly ? resettableCredentials : [];
 
   if (children) {
     const isWritable: boolean = Boolean(user) && !user?.isReadOnly;
@@ -198,6 +242,7 @@ const BaseUserDetails: FC<BaseUserDetailsProps> = ({
     return (
       <div className={className}>
         {children({
+          credentialResetHeld,
           attributes: Object.fromEntries(
             Object.entries(user?.attributes ?? {}).filter(
               ([name]: [string, unknown]) => !hiddenAttributes.includes(name),
@@ -209,11 +254,20 @@ const BaseUserDetails: FC<BaseUserDetailsProps> = ({
           isDeleting,
           isLoading,
           isRunningLifecycleAction,
+          isSendingCredentialReset,
           isSendingVerification,
           isUpdating,
           lifecycleActions: onLifecycleAction && user ? lifecycleActions : [],
           onDelete: isWritable ? onDelete : undefined,
           onLifecycleAction: user ? onLifecycleAction : undefined,
+          onSendCredentialReset:
+            offeredCredentials.length > 0 && !credentialResetHeld
+              ? (credential: string): void => {
+                  if (offeredCredentials.includes(credential)) {
+                    onSendCredentialReset?.(credential);
+                  }
+                }
+              : undefined,
           onSendVerification:
             isWritable && !isUpdating && onSendVerification
               ? (name: string): void => {
@@ -223,6 +277,8 @@ const BaseUserDetails: FC<BaseUserDetailsProps> = ({
                 }
               : undefined,
           onUpdate: isWritable ? onUpdate : undefined,
+          resettableCredentials: offeredCredentials,
+          sentCredentialReset,
           sentVerification,
           user,
           verifiableAttributes,
@@ -307,6 +363,11 @@ const BaseUserDetails: FC<BaseUserDetailsProps> = ({
             : sentVerification.maskedDestination
               ? t('admin.users.details.verification.sent', {destination: sentVerification.maskedDestination})
               : t('admin.users.details.verification.sent_generic')}
+        </Alert>
+      )}
+      {sentCredentialReset && !error && (
+        <Alert variant="success" role="status">
+          {t('admin.users.details.credentials.sent', {credential: sentCredentialReset})}
         </Alert>
       )}
       <div className={styles['row']}>
@@ -413,6 +474,44 @@ const BaseUserDetails: FC<BaseUserDetailsProps> = ({
           <span className={styles['muted']}>{t('admin.users.details.no_attributes')}</span>
         )}
       </Panel>
+      {offeredCredentials.length > 0 && (
+        <Panel title={t('admin.users.details.credentials')}>
+          <DetailList
+            items={offeredCredentials.map((name: string) => ({
+              label: name,
+              value: (
+                // Same row as Verify: the action on the right, level with its label.
+                <span className={styles['verificationRow']} style={{justifyContent: 'flex-end'}}>
+                  <ConfirmButton
+                    // A new user closes an open question.
+                    key={`${user.id}:${name}`}
+                    ariaDescribedBy={credentialResetHeld ? credentialHeldId : undefined}
+                    ariaLabel={`${t('admin.users.details.credentials.reset')}: ${name}`}
+                    closeOnConfirm
+                    color="primary"
+                    startIcon={<Send width={14} height={14} aria-hidden="true" />}
+                    variant="text"
+                    confirmText={t('admin.users.details.credentials.reset_confirm', {
+                      credential: name,
+                      name: displayName,
+                    })}
+                    disabled={credentialResetHeld || isSendingCredentialReset || isUpdating}
+                    isLoading={isSendingCredentialReset}
+                    onConfirm={(): void => onSendCredentialReset?.(name)}
+                  >
+                    {t('admin.users.details.credentials.reset')}
+                  </ConfirmButton>
+                </span>
+              ),
+            }))}
+          />
+          {credentialResetHeld && (
+            <span id={credentialHeldId} className={styles['muted']}>
+              {t('admin.users.details.credentials.held')}
+            </span>
+          )}
+        </Panel>
+      )}
       <Panel title={t('admin.users.details.groups')}>
         <ChipList
           label={t('admin.users.details.groups')}
