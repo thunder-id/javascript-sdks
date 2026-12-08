@@ -421,6 +421,26 @@ export const UserCard = (details: BaseUserDetailsRenderProps): ReactElement => (
           )}
       </Stack>
     ))}
+    {details.sentCredentialReset && (
+      <MuiAlert severity="success">Reset link sent for {details.sentCredentialReset}</MuiAlert>
+    )}
+    {details.onSendCredentialReset &&
+      details.resettableCredentials.map((name: string) => (
+        <Button
+          key={name}
+          size="small"
+          color="primary"
+          loading={details.isSendingCredentialReset}
+          onClick={(): void => {
+            // The current value stops working once the link is sent, so ask first.
+            if (window.confirm(`Send a reset link? The current ${name} stops working.`)) {
+              details.onSendCredentialReset?.(name);
+            }
+          }}
+        >
+          Reset {name}
+        </Button>
+      ))}
     <ChipRow color="primary" items={details.groups.map((group) => ({id: group.id, label: group.name}))} />
   </DetailsCard>
 );

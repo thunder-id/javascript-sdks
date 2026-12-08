@@ -143,6 +143,19 @@ describe('matchAdminInitiatedFlowStart', () => {
     );
   });
 
+  it('relays the start of an administrator-initiated credential reset', () => {
+    const reset: string = JSON.stringify({
+      flowType: 'ADMIN_INITIATED',
+      handle: 'default-admin-user-credential-reset-flow',
+      inputs: {credential: 'password', subject: 'u-1'},
+      verbose: true,
+    });
+
+    expect(matchAdminInitiatedFlowStart(`${server}/flow/execute`, 'POST', reset, server)?.toString()).toBe(
+      `${server}/flow/execute`,
+    );
+  });
+
   it.each<[string, unknown, string, unknown]>([
     ['another flow type', `${server}/flow/execute`, 'POST', JSON.stringify({flowType: 'ADMINISTRATION', flowId: 'f'})],
     ['a flow named by ID only', `${server}/flow/execute`, 'POST', JSON.stringify({flowId: 'f'})],

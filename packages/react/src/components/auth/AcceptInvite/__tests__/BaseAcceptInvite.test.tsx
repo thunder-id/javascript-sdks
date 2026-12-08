@@ -270,3 +270,49 @@ describe('BaseAcceptInvite consent decisions', () => {
     expect(decisions.purposes[0].elements).toEqual([{approved: false, name: 'd-1'}]);
   });
 });
+
+describe('BaseAcceptInvite link states', () => {
+  afterEach(() => {
+    cleanup();
+  });
+
+  const renderBuiltIn = (props: Partial<Parameters<typeof BaseAcceptInvite>[0]>): HTMLElement =>
+    render(
+      <ThunderIDContext.Provider value={thunderIDContext}>
+        <I18nProvider>
+          <ThemeProvider>
+            <BaseAcceptInvite onSubmit={vi.fn()} {...props} />
+          </ThemeProvider>
+        </I18nProvider>
+      </ThunderIDContext.Provider>,
+    ).container;
+
+  it('says it is checking the link, without calling it an invite, while the link is validated', async () => {
+    const container: HTMLElement = renderBuiltIn({
+      executionId: 'exec-1',
+      inviteToken: 'token-1',
+      onSubmit: vi.fn(() => new Promise<never>(() => undefined)),
+    });
+
+    await waitFor(() => expect(container.textContent).toContain('Checking your link...'));
+    expect(container.textContent).not.toMatch(/invite/i);
+  });
+
+  it('says a link that cannot be used is invalid or expired, and offers sign-in', async () => {
+    const onError = vi.fn();
+    const onGoToSignIn = vi.fn();
+    const container: HTMLElement = renderBuiltIn({executionId: 'exec-1', onError, onGoToSignIn});
+
+    await waitFor(() => expect(container.textContent).toContain("This link can't be used"));
+    expect(container.textContent).toContain('It is invalid or has expired. Ask for a new one.');
+    expect(container.textContent).not.toMatch(/invite/i);
+    expect(onError).toHaveBeenCalledWith(expect.objectContaining({message: expect.stringContaining('inviteToken')}));
+
+    const signIn: HTMLButtonElement | undefined = Array.from(container.querySelectorAll('button')).find(
+      (button: HTMLButtonElement) => button.textContent === 'Sign In',
+    );
+    expect(signIn).toBeDefined();
+    fireEvent.click(signIn!);
+    expect(onGoToSignIn).toHaveBeenCalledTimes(1);
+  });
+});

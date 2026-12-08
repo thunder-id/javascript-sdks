@@ -51,6 +51,14 @@ describe('requestManagementResource', () => {
     });
   });
 
+  it('drops a trailing slash from baseUrl before adding the collection', async () => {
+    const fetcher: FetcherMock = createFetcher(okResponse({}));
+
+    await requestManagementResource({baseUrl: 'https://localhost:8090/', fetcher}, {...request, id: 'execute'});
+
+    expect(fetcher.mock.calls[0][0]).toBe('https://localhost:8090/applications/execute');
+  });
+
   it('prefers an explicit collection url over baseUrl and addresses a single resource by id', async () => {
     const fetcher: FetcherMock = createFetcher(okResponse({}));
 

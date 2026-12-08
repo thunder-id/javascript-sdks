@@ -1,7 +1,12 @@
 // Copyright 2026 The ThunderID Authors
 // SPDX-License-Identifier: Apache-2.0
 
-import {hasAdminVerificationStatus, isAdminVerifiableAttribute, resolveManagedIdentityName} from '@thunderid/browser';
+import {
+  hasAdminVerificationStatus,
+  isAdminCredentialResetHeld,
+  isAdminVerifiableAttribute,
+  resolveManagedIdentityName,
+} from '@thunderid/browser';
 import {
   type AccountLifecycleAction,
   type EntityTypeSchema,
@@ -46,14 +51,18 @@ type BaseUserDetailsProps = Readonly<{
   isDeleting: boolean;
   isLoading: boolean;
   isRunningLifecycleAction: boolean;
+  isSendingCredentialReset: boolean;
   isSendingVerification: boolean;
   isUpdating: boolean;
   lifecycleActions: AccountLifecycleAction[];
   onDelete: (() => void) | undefined;
   onLifecycleAction: ((action: AccountLifecycleAction, operatorNote?: string) => void) | undefined;
+  onSendCredentialReset: ((credential: string) => void) | undefined;
   onSendVerification: ((attribute: string) => void) | undefined;
   onUpdate: ((attributes: Record<string, unknown>) => void) | undefined;
   preferences: Preferences | undefined;
+  resettableCredentials: string[];
+  sentCredentialReset: string | null;
   sentVerification: SendUserAttributeVerificationResult | null;
   user: ManagedUser | undefined;
   userSchema: EntityTypeSchema | undefined;
@@ -65,6 +74,8 @@ type BaseUserDetailsProps = Readonly<{
 export interface BaseUserDetailsRenderProps {
   /** The user's attributes, without the hidden ones. */
   attributes: Record<string, unknown>;
+  /** Whether a credential reset link cannot be sent now, because the account is suspended or expired. */
+  credentialResetHeld: boolean;
   /** The user's display name, or an empty string while there is no user. */
   displayName: string;
   error: string | null;
@@ -72,6 +83,7 @@ export interface BaseUserDetailsRenderProps {
   isDeleting: boolean;
   isLoading: boolean;
   isRunningLifecycleAction: boolean;
+  isSendingCredentialReset: boolean;
   isSendingVerification: boolean;
   isUpdating: boolean;
   /** The account lifecycle actions offered for the user. Empty when none is allowed. */
@@ -84,12 +96,22 @@ export interface BaseUserDetailsRenderProps {
    */
   onLifecycleAction?: (action: AccountLifecycleAction, operatorNote?: string) => void;
   /**
+   * Sends the user a link to set a new value for the given credential, which stops working once the link is
+   * sent. Confirm with the administrator first. Undefined when sending is not allowed, including for
+   * read-only users and while the account is suspended or expired.
+   */
+  onSendCredentialReset?: (credential: string) => void;
+  /**
    * Sends the user a link to verify the given attribute. Undefined when sending is not allowed, including
    * for read-only users.
    */
   onSendVerification?: (attribute: string) => void;
   /** Saves the given attributes. Undefined when editing is not allowed, including for read-only users. */
   onUpdate?: (attributes: Record<string, unknown>) => void;
+  /** The credentials a reset link can be sent for. Empty when sending is not allowed. */
+  resettableCredentials: string[];
+  /** The credential the last reset link was sent for. */
+  sentCredentialReset: string | null;
   /** What the last sent verification link reported, such as its masked destination. */
   sentVerification: SendUserAttributeVerificationResult | null;
   user?: ManagedUser;
@@ -132,6 +154,7 @@ const BaseUserDetails: Component = defineComponent({
     isDeleting: {default: false, type: Boolean},
     isLoading: {default: false, type: Boolean},
     isRunningLifecycleAction: {default: false, type: Boolean},
+    isSendingCredentialReset: {default: false, type: Boolean},
     isSendingVerification: {default: false, type: Boolean},
     isUpdating: {default: false, type: Boolean},
     /**
@@ -150,6 +173,13 @@ const BaseUserDetails: Component = defineComponent({
       type: Function as PropType<(action: AccountLifecycleAction, operatorNote?: string) => void>,
     },
     /**
+     * Sends the user a link to set a new value for a credential. The Credentials panel is shown, for a user
+     * that is not read-only, only when this is given with `resettableCredentials`. Each send asks for
+     * confirmation first, and the action is disabled while the account is suspended or expired. Also
+     * available as `@send-credential-reset`.
+     */
+    onSendCredentialReset: {default: undefined, type: Function as PropType<(credential: string) => void>},
+    /**
      * Sends the user a link to verify an attribute. The send action is shown, for an unverified email of
      * a user that is not read-only, only when this is given. Also available as `@send-verification`.
      */
@@ -161,6 +191,13 @@ const BaseUserDetails: Component = defineComponent({
     onUpdate: {default: undefined, type: Function as PropType<(attributes: Record<string, unknown>) => void>},
     /** Component-level preferences, for example `i18n.bundles` overrides. */
     preferences: {default: undefined, type: Object as PropType<Preferences>},
+    /**
+     * The credentials a reset link can be sent for, such as those `getAdminResettableCredentials` finds in
+     * the user type's schema.
+     */
+    resettableCredentials: {default: () => [], type: Array as PropType<string[]>},
+    /** The credential the last reset link was sent for. A success message names it. */
+    sentCredentialReset: {default: null, type: String as PropType<string | null>},
     /** What the last sent verification link reported. Its masked destination is shown in a success message. */
     sentVerification: {default: null, type: Object as PropType<SendUserAttributeVerificationResult | null>},
     /** The user to show. */
@@ -185,6 +222,9 @@ const BaseUserDetails: Component = defineComponent({
       const verificationStatusAttributes: string[] = visibleAttributeNames.filter((name: string) =>
         hasAdminVerificationStatus(user, name, props.userSchema),
       );
+      const credentialResetHeld: boolean = isAdminCredentialResetHeld(user?.status?.value);
+      const offeredCredentials: string[] =
+        props.onSendCredentialReset && user && !user.isReadOnly ? props.resettableCredentials : [];
 
       if (slots['default']) {
         const isWritable: boolean = Boolean(user) && !user?.isReadOnly;
@@ -194,17 +234,27 @@ const BaseUserDetails: Component = defineComponent({
               ([name]: [string, unknown]) => !props.hiddenAttributes.includes(name),
             ),
           ),
+          credentialResetHeld,
           displayName: user ? resolveManagedIdentityName(user) : '',
           error: props.error,
           groups: props.groups,
           isDeleting: props.isDeleting,
           isLoading: props.isLoading,
           isRunningLifecycleAction: props.isRunningLifecycleAction,
+          isSendingCredentialReset: props.isSendingCredentialReset,
           isSendingVerification: props.isSendingVerification,
           isUpdating: props.isUpdating,
           lifecycleActions: props.onLifecycleAction && user ? props.lifecycleActions : [],
           onDelete: isWritable ? props.onDelete : undefined,
           onLifecycleAction: user ? props.onLifecycleAction : undefined,
+          onSendCredentialReset:
+            offeredCredentials.length > 0 && !credentialResetHeld
+              ? (credential: string): void => {
+                  if (offeredCredentials.includes(credential)) {
+                    props.onSendCredentialReset?.(credential);
+                  }
+                }
+              : undefined,
           onSendVerification:
             isWritable && !props.isUpdating && props.onSendVerification
               ? (name: string): void => {
@@ -214,6 +264,8 @@ const BaseUserDetails: Component = defineComponent({
                 }
               : undefined,
           onUpdate: isWritable ? props.onUpdate : undefined,
+          resettableCredentials: offeredCredentials,
+          sentCredentialReset: props.sentCredentialReset,
           sentVerification: props.sentVerification,
           user,
           verifiableAttributes,
@@ -424,6 +476,17 @@ const BaseUserDetails: Component = defineComponent({
                   },
                 )
               : null,
+            props.sentCredentialReset && !props.error
+              ? h(
+                  Alert,
+                  {severity: 'success'},
+                  {
+                    default: (): string[] => [
+                      t('admin.users.details.credentials.sent', {credential: props.sentCredentialReset!}),
+                    ],
+                  },
+                )
+              : null,
             h('div', {class: cls('row')}, [
               h(AdminAvatar, {name: displayName, size: 48}),
               h('span', {class: cls('muted')}, user.ouHandle ?? user.ouId),
@@ -450,6 +513,53 @@ const BaseUserDetails: Component = defineComponent({
                 default: renderAttributes,
               },
             ),
+            offeredCredentials.length > 0
+              ? h(
+                  Panel,
+                  {title: t('admin.users.details.credentials')},
+                  {
+                    default: (): (VNode | null)[] => [
+                      h(DetailList, {
+                        items: offeredCredentials.map((name: string) => ({
+                          label: name,
+                          // Same row as Verify: the action on the right, level with its label.
+                          value: h('span', {class: cls('verification-row'), style: {justifyContent: 'flex-end'}}, [
+                            h(
+                              ConfirmButton,
+                              {
+                                ariaDescribedBy: credentialResetHeld ? `${uid}-credential-held` : undefined,
+                                ariaLabel: `${t('admin.users.details.credentials.reset')}: ${name}`,
+                                closeOnConfirm: true,
+                                color: 'primary',
+                                confirmText: t('admin.users.details.credentials.reset_confirm', {
+                                  credential: name,
+                                  name: displayName,
+                                }),
+                                disabled: credentialResetHeld || props.isSendingCredentialReset || props.isUpdating,
+                                isLoading: props.isSendingCredentialReset,
+                                // A new user closes an open question.
+                                key: `${user.id}:${name}`,
+                                onConfirm: (): void => props.onSendCredentialReset?.(name),
+                                startIcon: h(SendIcon, {'aria-hidden': 'true'}),
+                                t,
+                                variant: 'text',
+                              },
+                              {default: (): string => t('admin.users.details.credentials.reset')},
+                            ),
+                          ]),
+                        })),
+                      }),
+                      credentialResetHeld
+                        ? h(
+                            'span',
+                            {class: cls('muted'), id: `${uid}-credential-held`},
+                            t('admin.users.details.credentials.held'),
+                          )
+                        : null,
+                    ],
+                  },
+                )
+              : null,
             h(
               Panel,
               {title: t('admin.users.details.groups')},

@@ -6,11 +6,13 @@ import {
   GroupQueryKeys,
   UserQueryKeys,
   deleteUser,
+  getAdminResettableCredentials,
   getUser,
   getUserGroups,
   getUserTypeByHandle,
   resolveAdministrationFlowHandles,
   sendUserAttributeVerification,
+  sendUserCredentialReset,
   toManagementErrorMessage,
   updateUser,
 } from '@thunderid/browser';
@@ -23,7 +25,7 @@ import type {
   SendUserAttributeVerificationResult,
   UpdateManagedUserRequest,
 } from '@thunderid/browser';
-import {type Component, type PropType, type SetupContext, type VNode, defineComponent, h, shallowRef} from 'vue';
+import {type Component, type PropType, type SetupContext, type VNode, defineComponent, h, shallowRef, watch} from 'vue';
 import BaseUserDetails from './BaseUserDetails';
 import useAccountLifecycle, {type AccountLifecycleState} from '../../../composables/management/useAccountLifecycle';
 import useManagementEndpoint, {type ManagementEndpoint} from '../../../composables/management/useManagementEndpoint';
@@ -36,6 +38,7 @@ type UserDetailsProps = Readonly<{
   administrationMode: AdministrationMode | undefined;
   attributeVerification: boolean;
   className: string;
+  credentialReset: boolean;
   deletable: boolean;
   editable: boolean;
   hiddenAttributes: string[];
@@ -49,6 +52,11 @@ interface UpdateUserVariables {
   userId: string;
 }
 
+interface CredentialResetTarget {
+  credential: string;
+  userId: string;
+}
+
 interface VerificationTarget {
   attribute: string;
   userId: string;
@@ -57,7 +65,7 @@ interface VerificationTarget {
 
 /**
  * Shows a user and the groups they belong to, and optionally lets the signed-in user edit or delete
- * them, run account lifecycle actions or send them a link to verify their email. Emits `deleted` after
+ * them, run account lifecycle actions, or send them a link to verify their email or reset a credential. Emits `deleted` after
  * the user has been deleted.
  *
  * Slots: `actions`, rendered next to the user's name.
@@ -85,6 +93,15 @@ const UserDetails: Component = defineComponent({
     attributeVerification: {default: false, type: Boolean},
     /** Extra CSS class added to the root element. */
     className: {default: '', type: String},
+    /**
+     * Whether a link to set a new password or other text credential can be sent to the user from this
+     * view. The current value stops working as soon as the link is sent, so each send asks for
+     * confirmation. It runs the server's administrator-initiated reset flow, and the user finishes from the
+     * link. It needs `baseUrl`, and the action is offered only when the server names that flow under
+     * `adminUserCredentialResetFlow` in its `flow` configuration; reading it needs a token that may read the
+     * server configuration.
+     */
+    credentialReset: {default: false, type: Boolean},
     /** Whether the user can be deleted from this view. */
     deletable: {default: false, type: Boolean},
     /** Whether the user's text attributes can be edited from this view. */
@@ -120,7 +137,8 @@ const UserDetails: Component = defineComponent({
       (fetcher) => getUserTypeByHandle({...userTypesEndpoint, fetcher, handle: typeHandle()!}),
       {
         enabled: (): boolean =>
-          props.attributeVerification && Boolean(typeHandle() && user.data.value?.verifiedAttributes),
+          Boolean(typeHandle()) &&
+          ((props.attributeVerification && Boolean(user.data.value?.verifiedAttributes)) || props.credentialReset),
       },
     );
     const groups: ResourceQueryResult<MembershipGroupListResponse> = useResourceQuery(
@@ -156,6 +174,32 @@ const UserDetails: Component = defineComponent({
           sendUserAttributeVerification({...endpoint, attribute, fetcher, handle: verificationHandle(), userId}),
         ({userId}) => [[UserQueryKeys.USER, userId]],
       );
+    const credentialResetFlow: ResourceQueryResult<Record<string, string>> = useResourceQuery(
+      () => ['administration-flows', 'credential-reset'],
+      (fetcher) =>
+        resolveAdministrationFlowHandles({baseUrl, fetcher}, [AdministrationFlowConfigKey.ADMIN_USER_CREDENTIAL_RESET]),
+      {enabled: (): boolean => props.credentialReset},
+    );
+    const credentialResetHandle = (): string | undefined =>
+      credentialResetFlow.data.value?.[AdministrationFlowConfigKey.ADMIN_USER_CREDENTIAL_RESET];
+    const credentialResetTarget = shallowRef<CredentialResetTarget | null>(null);
+    // Resolves with the credential the link was sent for, so the success message can name it.
+    const credentialResetSend: ResourceMutationResult<string, CredentialResetTarget> = useResourceMutation(
+      async ({credential, userId}, fetcher) => {
+        await sendUserCredentialReset({...endpoint, credential, fetcher, handle: credentialResetHandle(), userId});
+
+        return credential;
+      },
+      () => [],
+    );
+    // Another user clears the result, and a send still running for the last one cannot bring it back.
+    watch(
+      () => props.userId,
+      (): void => {
+        credentialResetTarget.value = null;
+        credentialResetSend.reset();
+      },
+    );
     const lifecycle: AccountLifecycleState = useAccountLifecycle({
       enabled: (): boolean => props.lifecycleActions,
       invalidatedKeys: () => [[UserQueryKeys.USER, props.userId], [UserQueryKeys.USERS]],
@@ -172,6 +216,12 @@ const UserDetails: Component = defineComponent({
         props.attributeVerification &&
         target?.userId === props.userId &&
         current?.attributes?.[target.attribute] === target.value;
+      const showCredentialResetResult: boolean =
+        props.credentialReset && credentialResetTarget.value?.userId === props.userId;
+      const resettableCredentials: string[] =
+        props.credentialReset && credentialResetHandle() && current?.id === props.userId
+          ? getAdminResettableCredentials(userSchema)
+          : [];
 
       return h(
         BaseUserDetails,
@@ -186,23 +236,49 @@ const UserDetails: Component = defineComponent({
               showVerificationResult ? verification.error.value : null,
               'admin.users.details.verification.error',
             ) ??
+            toManagementErrorMessage(
+              t,
+              showCredentialResetResult ? credentialResetSend.error.value : null,
+              'admin.users.details.credentials.error',
+            ) ??
             toManagementErrorMessage(t, lifecycle.error.value, 'admin.common.lifecycle.error') ??
             toManagementErrorMessage(t, lifecycle.loadError.value, 'admin.common.lifecycle.load_error') ??
             toManagementErrorMessage(
               t,
-              verificationFlow.error.value ?? userType.error.value,
+              verificationFlow.error.value ?? (props.attributeVerification ? userType.error.value : null),
               'admin.users.details.verification.load_error',
+            ) ??
+            toManagementErrorMessage(
+              t,
+              credentialResetFlow.error.value ?? (props.credentialReset ? userType.error.value : null),
+              'admin.users.details.credentials.load_error',
             ),
           groups: groups.data.value?.groups ?? [],
           hiddenAttributes: props.hiddenAttributes,
           isDeleting: deletion.isLoading.value,
           isLoading: user.isLoading.value,
           isRunningLifecycleAction: lifecycle.isRunning.value,
+          isSendingCredentialReset: credentialResetSend.isLoading.value,
           isSendingVerification: verification.isLoading.value,
           isUpdating: update.isLoading.value,
           lifecycleActions: lifecycle.actions.value,
           onDelete: props.deletable ? (): void => void deletion.mutate(props.userId) : undefined,
           onLifecycleAction: props.lifecycleActions ? lifecycle.run : undefined,
+          onSendCredentialReset:
+            resettableCredentials.length > 0
+              ? (credential: string): void => {
+                  // One send at a time, so a late result cannot land on a newer one.
+                  if (credentialResetSend.isLoading.value) {
+                    return;
+                  }
+                  const target: CredentialResetTarget = {credential, userId: props.userId};
+                  credentialResetTarget.value = target;
+                  // One send's result at a time.
+                  verificationTarget.value = null;
+                  credentialResetSend.reset();
+                  void credentialResetSend.mutate(target);
+                }
+              : undefined,
           onSendVerification:
             props.attributeVerification && verificationHandle() && userSchema && current?.id === props.userId
               ? (attribute: string): void => {
@@ -212,6 +288,7 @@ const UserDetails: Component = defineComponent({
                     value: current?.attributes?.[attribute],
                   };
                   verificationTarget.value = target;
+                  credentialResetTarget.value = null;
                   verification.reset();
                   void verification.mutate(target);
                 }
@@ -225,6 +302,8 @@ const UserDetails: Component = defineComponent({
                   })
               : undefined,
           preferences: props.preferences,
+          resettableCredentials,
+          sentCredentialReset: showCredentialResetResult ? (credentialResetSend.data.value ?? null) : null,
           sentVerification: showVerificationResult ? (verification.data.value ?? null) : null,
           user: current,
           userSchema,

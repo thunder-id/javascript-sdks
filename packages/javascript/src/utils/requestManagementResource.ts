@@ -103,7 +103,7 @@ const requestManagementResource = async <T>(
     );
   }
 
-  const collectionUrl: string = (url ?? `${baseUrl}/${collection}`).replace(/\/+$/, '');
+  const collectionUrl: string = (url ?? `${baseUrl!.replace(/\/+$/, '')}/${collection}`).replace(/\/+$/, '');
   const itemUrl: string = id === undefined ? collectionUrl : `${collectionUrl}/${encodeURIComponent(id)}`;
   const resourceUrl: string = id !== undefined && subPath ? `${itemUrl}/${subPath}` : itemUrl;
 

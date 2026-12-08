@@ -659,7 +659,17 @@ export const ADMIN_COMPONENTS: ComponentDef[] = [
             script: handler('handleDeleted'),
             template: tpl(
               'UserDetails',
-              omit(args, 'source', 'isLoading', 'error', 'userId', 'status', 'emailVerified', 'linkSent'),
+              omit(
+                args,
+                'source',
+                'isLoading',
+                'error',
+                'userId',
+                'status',
+                'emailVerified',
+                'linkSent',
+                'resetLinkSent',
+              ),
               {
                 defaults: {administrationMode: 'native'},
                 extra: [`user-id="${str(args, 'userId') || SAMPLE_USERS[0].id}"`, '@deleted="handleDeleted"'],
@@ -704,6 +714,12 @@ export const ADMIN_COMPONENTS: ComponentDef[] = [
                     'const handleSendVerification = (attribute: string): void => {};',
                   ]
                 : []),
+              ...(bool(args, 'credentialReset')
+                ? [
+                    'const sentCredentialReset = ref<string | null>(null);',
+                    'const handleSendCredentialReset = (credential: string): void => {};',
+                  ]
+                : []),
             ],
             template: tpl(
               'BaseUserDetails',
@@ -720,6 +736,13 @@ export const ADMIN_COMPONENTS: ComponentDef[] = [
                     : []),
                   ...(bool(args, 'attributeVerification')
                     ? ['@send-verification="handleSendVerification"', ':sent-verification="sentVerification"']
+                    : []),
+                  ...(bool(args, 'credentialReset')
+                    ? [
+                        `:resettable-credentials="['password']"`,
+                        '@send-credential-reset="handleSendCredentialReset"',
+                        ':sent-credential-reset="sentCredentialReset"',
+                      ]
                     : []),
                 ],
               },
@@ -745,6 +768,19 @@ export const ADMIN_COMPONENTS: ComponentDef[] = [
         control: 'bool',
         description: "Offers a verification link for the user's unverified email (`@send-verification`).",
         name: 'attributeVerification',
+        type: 'boolean',
+      },
+      {
+        control: 'bool',
+        description:
+          'Offers a link to set a new password, which stops the current one working (`@send-credential-reset`).',
+        name: 'credentialReset',
+        type: 'boolean',
+      },
+      {
+        control: 'bool',
+        description: 'Shows the message for a sent reset link (`sentCredentialReset`, base only).',
+        name: 'resetLinkSent',
         type: 'boolean',
       },
       {
@@ -777,6 +813,7 @@ export const ADMIN_COMPONENTS: ComponentDef[] = [
     defaults: {
       administrationMode: 'native',
       attributeVerification: true,
+      credentialReset: true,
       deletable: true,
       editable: true,
       emailVerified: false,
@@ -784,6 +821,7 @@ export const ADMIN_COMPONENTS: ComponentDef[] = [
       isLoading: false,
       lifecycleActions: true,
       linkSent: false,
+      resetLinkSent: false,
       source: 'base',
       status: 'LOCKED',
       userId: '',
@@ -805,6 +843,7 @@ export const ADMIN_COMPONENTS: ComponentDef[] = [
                 h(UserDetails, {
                   administrationMode: str(args, 'administrationMode') as AdministrationMode,
                   attributeVerification: bool(args, 'attributeVerification'),
+                  credentialReset: bool(args, 'credentialReset'),
                   deletable: bool(args, 'deletable'),
                   editable: bool(args, 'editable'),
                   key: userId,
@@ -827,12 +866,17 @@ export const ADMIN_COMPONENTS: ComponentDef[] = [
                 ? (lifecycleAction: AccountLifecycleAction, operatorNote?: string): void =>
                     action('lifecycle-action', operatorNote ? `${lifecycleAction}: ${operatorNote}` : lifecycleAction)
                 : undefined,
+              onSendCredentialReset: bool(args, 'credentialReset')
+                ? (credential: string): void => action('send-credential-reset', quoted(credential))
+                : undefined,
               onSendVerification: bool(args, 'attributeVerification')
                 ? (attribute: string): void => action('send-verification', quoted(attribute))
                 : undefined,
               onUpdate: bool(args, 'editable')
                 ? (attributes: Record<string, unknown>): void => action('update', JSON.stringify(attributes))
                 : undefined,
+              resettableCredentials: ['password'],
+              sentCredentialReset: bool(args, 'resetLinkSent') ? 'password' : null,
               sentVerification: bool(args, 'linkSent')
                 ? {channel: 'email', emailSent: true, maskedDestination: 'l•••@acme.io'}
                 : null,
@@ -846,11 +890,18 @@ export const ADMIN_COMPONENTS: ComponentDef[] = [
     stories: [
       {id: 'base', name: 'Sample user'},
       {
-        args: {attributeVerification: false, deletable: false, editable: false, lifecycleActions: false},
+        args: {
+          attributeVerification: false,
+          credentialReset: false,
+          deletable: false,
+          editable: false,
+          lifecycleActions: false,
+        },
         id: 'readonly',
         name: 'Read only',
       },
       {args: {linkSent: true}, id: 'verification-sent', name: 'Verification link sent'},
+      {args: {resetLinkSent: true}, id: 'reset-link-sent', name: 'Reset link sent'},
       {args: {emailVerified: true}, id: 'email-verified', name: 'Email verified'},
       {args: {status: 'SUSPENDED'}, id: 'suspended', name: 'Suspended'},
       {args: {isLoading: true}, id: 'loading', name: 'Loading'},

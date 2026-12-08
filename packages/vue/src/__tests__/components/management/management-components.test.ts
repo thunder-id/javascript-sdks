@@ -2388,4 +2388,405 @@ describe('admin components (vue)', () => {
       });
     });
   });
+  describe('administrator-initiated credential reset', () => {
+    const person: ManagedUser = {
+      attributes: {email: 'jane@example.com', given_name: 'Jane'},
+      display: 'Jane Doe',
+      id: 'u7',
+      ouId: 'ou-1',
+      type: 'Person',
+    };
+    const linkSent: unknown = {data: {additionalData: {emailSent: 'true'}}, flowStatus: 'INCOMPLETE', type: 'VIEW'};
+    const reset: string = translate('admin.users.details.credentials.reset');
+    const confirm: string = translate('admin.common.actions.confirm');
+    const sentMessage: string = translate('admin.users.details.credentials.sent', {credential: 'password'});
+
+    const button = (wrapper: VueWrapper, name: string): DOMWrapper<HTMLButtonElement> | undefined =>
+      wrapper.findAll('button').find((candidate: DOMWrapper<HTMLButtonElement>) => candidate.text() === name);
+    const resetButtons = (wrapper: VueWrapper): DOMWrapper<HTMLButtonElement>[] =>
+      wrapper.findAll('button').filter((candidate: DOMWrapper<HTMLButtonElement>) => candidate.text() === reset);
+
+    /**
+     * A context serving the user, no groups, a user type with a password, a PIN and a number credential, the
+     * given answer to a flow start, and the `flow` server config naming the reset flow (`null` leaves it unset).
+     */
+    const createServer = (
+      user: ManagedUser,
+      start: () => Response = () => jsonResponse(linkSent),
+      configuredHandle: string | null = 'admin-reset',
+    ) => {
+      const context = createManagementContext();
+      context.fetcher.mockImplementation((url: string) => {
+        const {pathname} = new URL(url);
+        if (pathname === '/server-config/flow') {
+          return Promise.resolve(
+            jsonResponse({
+              merged: configuredHandle ? {adminUserCredentialResetFlow: {defaultHandle: configuredHandle}} : {},
+            }),
+          );
+        }
+        if (pathname === '/user-types') {
+          return Promise.resolve(jsonResponse({count: 1, totalResults: 1, types: [{handle: user.type, id: 'type-1'}]}));
+        }
+        if (pathname === '/user-types/type-1') {
+          return Promise.resolve(
+            jsonResponse({
+              handle: user.type,
+              schema: {
+                code: {credential: true, type: 'number'},
+                email: {type: 'email'},
+                password: {credential: true, type: 'string'},
+                pin: {credential: true, type: 'string'},
+              },
+            }),
+          );
+        }
+        if (url === 'https://thunder.example/flow/execute') return Promise.resolve(start());
+        if (url.includes('/groups')) {
+          return Promise.resolve(jsonResponse({count: 0, groups: [], startIndex: 1, totalResults: 0}));
+        }
+
+        return Promise.resolve(jsonResponse(user));
+      });
+
+      return context;
+    };
+
+    const flowStarts = (context: ManagementTestContext): unknown[] =>
+      context.fetcher.mock.calls
+        .filter(([url]) => url === 'https://thunder.example/flow/execute')
+        .map(([, init]) => JSON.parse(init.body as string) as unknown);
+
+    describe('BaseUserDetails', () => {
+      it('lists the resettable credentials and sends a link only after confirmation', async () => {
+        const onSendCredentialReset = vi.fn();
+        const {wrapper} = mountWith(BaseUserDetails, {
+          onSendCredentialReset,
+          resettableCredentials: ['password', 'pin'],
+          user: person,
+        });
+
+        expect(wrapper.text()).toContain(translate('admin.users.details.credentials'));
+        expect(resetButtons(wrapper)).toHaveLength(2);
+        await resetButtons(wrapper)[1].trigger('click');
+        expect(onSendCredentialReset).not.toHaveBeenCalled();
+        expect(wrapper.find('[role="group"]').attributes('aria-label')).toBe(
+          translate('admin.users.details.credentials.reset_confirm', {credential: 'pin', name: 'Jane Doe'}),
+        );
+        await button(wrapper, confirm)!.trigger('click');
+
+        expect(onSendCredentialReset).toHaveBeenCalledWith('pin');
+      });
+
+      it('refuses the open question once the user cannot be sent a link', async () => {
+        const onSendCredentialReset = vi.fn();
+        const {wrapper} = mountWith(BaseUserDetails, {
+          onSendCredentialReset,
+          resettableCredentials: ['password'],
+          user: person,
+        });
+
+        await resetButtons(wrapper)[0].trigger('click');
+        await wrapper.setProps({user: {...person, status: {value: 'SUSPENDED'}}});
+        await button(wrapper, confirm)!.trigger('click');
+
+        expect(button(wrapper, confirm)!.element.disabled).toBe(true);
+        expect(onSendCredentialReset).not.toHaveBeenCalled();
+      });
+
+      it('closes the open question when another user is shown', async () => {
+        const {wrapper} = mountWith(BaseUserDetails, {
+          onSendCredentialReset: vi.fn(),
+          resettableCredentials: ['password'],
+          user: person,
+        });
+
+        await resetButtons(wrapper)[0].trigger('click');
+        await wrapper.setProps({user: {...person, id: 'u8'}});
+
+        expect(button(wrapper, confirm)).toBeUndefined();
+        expect(resetButtons(wrapper)).toHaveLength(1);
+      });
+
+      it('draws the send in the primary color, while delete stays in the danger color', async () => {
+        const {wrapper} = mountWith(BaseUserDetails, {
+          onDelete: vi.fn(),
+          onSendCredentialReset: vi.fn(),
+          resettableCredentials: ['password'],
+          user: person,
+        });
+
+        expect(resetButtons(wrapper)[0].classes()).toContain('thunderid-button--primary');
+        expect(resetButtons(wrapper)[0].find('svg').exists()).toBe(true);
+        expect(resetButtons(wrapper)[0].classes()).toContain('thunderid-button--text');
+        await resetButtons(wrapper)[0].trigger('click');
+        expect(button(wrapper, confirm)!.classes()).toContain('thunderid-button--primary');
+        const deleteButton = wrapper
+          .findAll('button')
+          .find((candidate) => candidate.text() === translate('admin.users.details.delete.action'));
+        expect(deleteButton!.classes()).toContain('thunderid-button--danger');
+      });
+
+      it('closes the question on confirm, shows the send loading, and names the credential in the success message', async () => {
+        const {wrapper} = mountWith(BaseUserDetails, {
+          onSendCredentialReset: vi.fn(),
+          resettableCredentials: ['password'],
+          user: person,
+        });
+
+        await resetButtons(wrapper)[0].trigger('click');
+        await button(wrapper, confirm)!.trigger('click');
+        expect(button(wrapper, confirm)).toBeUndefined();
+        await wrapper.setProps({isSendingCredentialReset: true});
+        expect(resetButtons(wrapper)[0].classes()).toContain('thunderid-button--loading');
+        expect(resetButtons(wrapper)[0].attributes('disabled')).toBeDefined();
+        await wrapper.setProps({isSendingCredentialReset: false, sentCredentialReset: 'password'});
+
+        expect(wrapper.text()).toContain(sentMessage);
+      });
+
+      it.each<[string, string]>([
+        ['suspended', 'SUSPENDED'],
+        ['expired', 'EXPIRED'],
+      ])('disables the send and says why while the account is %s', (_label, value) => {
+        const {wrapper} = mountWith(BaseUserDetails, {
+          onSendCredentialReset: vi.fn(),
+          resettableCredentials: ['password'],
+          user: {...person, status: {value} as unknown as ManagedUser['status']},
+        });
+
+        expect(resetButtons(wrapper)[0].attributes('disabled')).toBeDefined();
+        const reason = wrapper
+          .findAll('span')
+          .find((span) => span.text() === translate('admin.users.details.credentials.held'));
+        expect(resetButtons(wrapper)[0].attributes('aria-describedby')).toBe(reason!.attributes('id'));
+      });
+
+      it('keeps the send for a locked account', () => {
+        const {wrapper} = mountWith(BaseUserDetails, {
+          onSendCredentialReset: vi.fn(),
+          resettableCredentials: ['password'],
+          user: {...person, status: {value: 'LOCKED'}},
+        });
+
+        expect(resetButtons(wrapper)[0].attributes('disabled')).toBeUndefined();
+      });
+
+      it.each<[string, Record<string, unknown>]>([
+        ['no send action is given', {resettableCredentials: ['password'], user: person}],
+        ['no credential can be reset', {onSendCredentialReset: vi.fn(), resettableCredentials: [], user: person}],
+        [
+          'the user is read-only',
+          {onSendCredentialReset: vi.fn(), resettableCredentials: ['password'], user: {...person, isReadOnly: true}},
+        ],
+      ])('shows no Credentials panel when %s', (_label, props) => {
+        const {wrapper} = mountWith(BaseUserDetails, props);
+
+        expect(wrapper.text()).not.toContain(translate('admin.users.details.credentials'));
+        expect(resetButtons(wrapper)).toHaveLength(0);
+      });
+
+      it('hands the scoped slot the reset state and a send limited to the offered credentials', () => {
+        const onSendCredentialReset = vi.fn();
+        let renderProps: BaseUserDetailsRenderProps | undefined;
+        mountWith(
+          BaseUserDetails,
+          {
+            isSendingCredentialReset: true,
+            onSendCredentialReset,
+            resettableCredentials: ['password'],
+            sentCredentialReset: 'password',
+            user: person,
+          },
+          undefined,
+          {
+            default: (props: BaseUserDetailsRenderProps) => {
+              renderProps = props;
+              return h('span', 'custom');
+            },
+          },
+        );
+
+        expect(renderProps).toMatchObject({
+          credentialResetHeld: false,
+          isSendingCredentialReset: true,
+          resettableCredentials: ['password'],
+          sentCredentialReset: 'password',
+        });
+        renderProps!.onSendCredentialReset!('pin');
+        renderProps!.onSendCredentialReset!('password');
+        expect(onSendCredentialReset).toHaveBeenCalledTimes(1);
+        expect(onSendCredentialReset).toHaveBeenCalledWith('password');
+      });
+
+      it('withholds the send from the scoped slot while the account is suspended', () => {
+        let renderProps: BaseUserDetailsRenderProps | undefined;
+        mountWith(
+          BaseUserDetails,
+          {
+            onSendCredentialReset: vi.fn(),
+            resettableCredentials: ['password'],
+            user: {...person, status: {value: 'SUSPENDED'}},
+          },
+          undefined,
+          {
+            default: (props: BaseUserDetailsRenderProps) => {
+              renderProps = props;
+              return h('span', 'custom');
+            },
+          },
+        );
+
+        expect(renderProps!.credentialResetHeld).toBe(true);
+        expect(renderProps!.onSendCredentialReset).toBeUndefined();
+      });
+    });
+
+    describe('UserDetails', () => {
+      it('offers no reset unless credential reset is on, and reads no configuration for it', async () => {
+        const context = createServer(person);
+        const {wrapper} = mountWith(UserDetails, {userId: 'u7'}, context);
+
+        await vi.waitFor(() => expect(wrapper.text()).toContain('Jane Doe'));
+        await flushPromises();
+        expect(resetButtons(wrapper)).toHaveLength(0);
+        expect(
+          context.fetcher.mock.calls.some(([url]) => url.includes('/server-config/') || url.includes('/user-types')),
+        ).toBe(false);
+      });
+
+      it('lists only the text credentials and starts the reset flow for the confirmed one', async () => {
+        const context = createServer(person);
+        const {wrapper} = mountWith(UserDetails, {credentialReset: true, userId: 'u7'}, context);
+
+        await vi.waitFor(() => expect(resetButtons(wrapper)).toHaveLength(2));
+        expect(wrapper.findAll('dt').map((term) => term.text())).not.toContain('code');
+        await resetButtons(wrapper)[0].trigger('click');
+        await button(wrapper, confirm)!.trigger('click');
+
+        await vi.waitFor(() => expect(wrapper.text()).toContain(sentMessage));
+        expect(flowStarts(context)).toEqual([
+          {
+            flowType: 'ADMIN_INITIATED',
+            handle: 'admin-reset',
+            inputs: {credential: 'password', subject: 'u7'},
+            verbose: true,
+          },
+        ]);
+      });
+
+      it('clears the result when the displayed user changes', async () => {
+        const context = createServer(person);
+        const server = context.fetcher.getMockImplementation()!;
+        context.fetcher.mockImplementation((url: string, init?: RequestInit) =>
+          new URL(url).pathname.endsWith('/u8')
+            ? Promise.resolve(jsonResponse({...person, display: 'Another user', id: 'u8'}))
+            : server(url, init),
+        );
+        const {wrapper} = mountWith(UserDetails, {credentialReset: true, userId: 'u7'}, context);
+
+        await vi.waitFor(() => expect(resetButtons(wrapper)).toHaveLength(2));
+        await resetButtons(wrapper)[0].trigger('click');
+        await button(wrapper, confirm)!.trigger('click');
+        await vi.waitFor(() => expect(wrapper.text()).toContain(sentMessage));
+
+        await wrapper.setProps({userId: 'u8'});
+        await vi.waitFor(() => expect(wrapper.text()).toContain('Another user'));
+        expect(wrapper.text()).not.toContain(sentMessage);
+
+        await wrapper.setProps({userId: 'u7'});
+        await vi.waitFor(() => expect(wrapper.text()).toContain('Jane Doe'));
+        expect(wrapper.text()).not.toContain(sentMessage);
+      });
+
+      it('runs one send at a time, and one still running when the user changes leaves no result', async () => {
+        const context = createServer(person);
+        const server = context.fetcher.getMockImplementation()!;
+        let finish: (response: Response) => void = () => undefined;
+        context.fetcher.mockImplementation((url: string, init?: RequestInit) => {
+          if (url === 'https://thunder.example/flow/execute') {
+            return new Promise<Response>((resolve: (response: Response) => void) => {
+              finish = resolve;
+            });
+          }
+          return new URL(url).pathname.endsWith('/u8')
+            ? Promise.resolve(jsonResponse({...person, display: 'Another user', id: 'u8'}))
+            : server(url, init);
+        });
+        let renderProps: BaseUserDetailsRenderProps | undefined;
+        const {wrapper} = mountWith(UserDetails, {credentialReset: true, userId: 'u7'}, context, {
+          default: (props: BaseUserDetailsRenderProps) => {
+            renderProps = props;
+
+            return h('p', props.sentCredentialReset ? 'sent' : props.displayName);
+          },
+        });
+        const starts = (): number =>
+          context.fetcher.mock.calls.filter(([url]: [string]) => url === 'https://thunder.example/flow/execute').length;
+
+        await vi.waitFor(() => expect(renderProps?.onSendCredentialReset).toBeDefined());
+        renderProps!.onSendCredentialReset!('password');
+        renderProps!.onSendCredentialReset!('password');
+        await flushPromises();
+        expect(starts()).toBe(1);
+
+        await wrapper.setProps({userId: 'u8'});
+        await vi.waitFor(() => expect(wrapper.text()).toContain('Another user'));
+        finish(jsonResponse(linkSent));
+        await flushPromises();
+        expect(wrapper.text()).not.toContain('sent');
+      });
+
+      it('offers no reset when the server names no reset flow', async () => {
+        const context = createServer(person, undefined, null);
+        const {wrapper} = mountWith(UserDetails, {credentialReset: true, userId: 'u7'}, context);
+
+        await vi.waitFor(() => expect(wrapper.text()).toContain('Jane Doe'));
+        await flushPromises();
+        expect(resetButtons(wrapper)).toHaveLength(0);
+      });
+
+      it('says the reset settings could not be loaded when the server configuration cannot be read', async () => {
+        const context = createServer(person);
+        const server = context.fetcher.getMockImplementation()!;
+        context.fetcher.mockImplementation((url: string, init?: RequestInit) =>
+          url.endsWith('/server-config/flow') ? Promise.resolve(new Response('{}', {status: 500})) : server(url, init),
+        );
+        const {wrapper} = mountWith(UserDetails, {credentialReset: true, userId: 'u7'}, context);
+
+        await vi.waitFor(() =>
+          expect(wrapper.text()).toContain(translate('admin.users.details.credentials.load_error')),
+        );
+        expect(resetButtons(wrapper)).toHaveLength(0);
+      });
+
+      it.each<[string, () => Response, string]>([
+        [
+          'a refused step',
+          () => jsonResponse({error: {code: 'FET-1114', message: {defaultValue: 'Suspended'}}, flowStatus: 'ERROR'}),
+          translate('admin.users.details.credentials.error'),
+        ],
+        [
+          'an email that was not sent',
+          () => jsonResponse({data: {additionalData: {emailSent: 'false'}}, flowStatus: 'INCOMPLETE'}),
+          translate('admin.users.details.credentials.error'),
+        ],
+        [
+          'a token without the permission',
+          () => jsonResponse({code: 'FES-1019'}, 403),
+          translate('admin.common.errors.forbidden'),
+        ],
+      ])('shows a translated message for %s', async (_label, start, message) => {
+        const context = createServer(person, start);
+        const {wrapper} = mountWith(UserDetails, {credentialReset: true, userId: 'u7'}, context);
+
+        await vi.waitFor(() => expect(resetButtons(wrapper)).toHaveLength(2));
+        await resetButtons(wrapper)[0].trigger('click');
+        await button(wrapper, confirm)!.trigger('click');
+
+        await vi.waitFor(() => expect(wrapper.find('[role="alert"]').text()).toBe(message));
+        expect(wrapper.text()).not.toContain(sentMessage);
+      });
+    });
+  });
 });

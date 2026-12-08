@@ -150,9 +150,13 @@ export const UserCard = ({
   groups,
   isDeleting,
   isLoading,
+  isSendingCredentialReset,
   isSendingVerification,
   onDelete,
+  onSendCredentialReset,
   onSendVerification,
+  resettableCredentials,
+  sentCredentialReset,
   sentVerification,
   user,
   verifiableAttributes,
@@ -194,6 +198,24 @@ export const UserCard = ({
                 )}
               </Stack>
             ))}
+            {sentCredentialReset && <MuiAlert severity="success">Reset link sent for {sentCredentialReset}</MuiAlert>}
+            {onSendCredentialReset &&
+              resettableCredentials.map((name: string) => (
+                <Button
+                  key={name}
+                  size="small"
+                  color="error"
+                  loading={isSendingCredentialReset}
+                  onClick={(): void => {
+                    // The current value stops working once the link is sent, so ask first.
+                    if (window.confirm(`Send a reset link? The current ${name} stops working.`)) {
+                      onSendCredentialReset(name);
+                    }
+                  }}
+                >
+                  Reset {name}
+                </Button>
+              ))}
             <Stack direction="row" spacing={1} useFlexGap flexWrap="wrap">
               {groups.map((group: {id: string; name: string}) => (
                 <Chip key={group.id} size="small" color="primary" label={group.name} />

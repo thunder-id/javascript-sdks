@@ -154,10 +154,10 @@ export const matchManagementUrl = (target: unknown, collections: URL[]): URL | u
 
 /**
  * Whether a relayed request starts an administrator-initiated flow at `{baseUrl}/flow/execute`, such as
- * `sendUserAttributeVerification`. Only a start is relayed: a `POST` whose JSON body names the
- * `ADMIN_INITIATED` flow type and no execution. The server gates such a start on the caller's own
- * permission, and the user continues it from the link without a token, so the relay never adds the
- * token to any other flow request.
+ * `sendUserAttributeVerification` or `sendUserCredentialReset`. Only a start is relayed: a `POST` whose
+ * JSON body names the `ADMIN_INITIATED` flow type and no execution. The server gates such a start on the
+ * caller's own permission, and the user continues it from the link without a token, so the relay never
+ * adds the token to any other flow request.
  *
  * @param target - The absolute URL the browser asked for.
  * @param method - The request method, upper case.
