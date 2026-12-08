@@ -1,3 +1,12 @@
+## 1.32.0
+
+### 🚀 Features
+
+- Add <ActiveSessions /> component across Web SDKs by @janithjay in
+  https://github.com/thunder-id/javascript-sdks/pull/212
+
+**Full Changelog**: https://github.com/thunder-id/javascript-sdks/compare/sdk/nextjs/v1.31.0...sdk/nextjs/v1.32.0
+
 ## 1.31.0
 
 No changes to this SDK since sdk/nextjs/v1.30.0.

@@ -1,3 +1,9 @@
+## 1.29.0
+
+No changes to this SDK since sdk/node/v1.28.0.
+
+**Full Changelog**: https://github.com/thunder-id/javascript-sdks/compare/sdk/node/v1.28.0...sdk/node/v1.29.0
+
 ## 1.28.0
 
 ### 🚀 Features

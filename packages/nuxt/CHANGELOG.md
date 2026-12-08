@@ -1,3 +1,12 @@
+## 1.31.0
+
+### 🚀 Features
+
+- Add <ActiveSessions /> component across Web SDKs by @janithjay in
+  https://github.com/thunder-id/javascript-sdks/pull/212
+
+**Full Changelog**: https://github.com/thunder-id/javascript-sdks/compare/sdk/nuxt/v1.30.0...sdk/nuxt/v1.31.0
+
 ## 1.30.0
 
 ### ✨ Improvements

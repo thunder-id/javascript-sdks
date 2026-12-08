@@ -1,3 +1,12 @@
+## 1.33.0
+
+### 🚀 Features
+
+- Add <ActiveSessions /> component across Web SDKs by @janithjay in
+  https://github.com/thunder-id/javascript-sdks/pull/212
+
+**Full Changelog**: https://github.com/thunder-id/javascript-sdks/compare/sdk/browser/v1.32.0...sdk/browser/v1.33.0
+
 ## 1.32.0
 
 ### ✨ Improvements

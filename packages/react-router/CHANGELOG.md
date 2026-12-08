@@ -1,3 +1,10 @@
+## 1.30.0
+
+No changes to this SDK since sdk/react-router/v1.29.0.
+
+**Full Changelog**:
+https://github.com/thunder-id/javascript-sdks/compare/sdk/react-router/v1.29.0...sdk/react-router/v1.30.0
+
 ## 1.29.0
 
 No changes to this SDK since sdk/react-router/v1.28.0.

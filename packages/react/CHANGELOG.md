@@ -1,3 +1,12 @@
+## 1.35.0
+
+### 🚀 Features
+
+- Add <ActiveSessions /> component across Web SDKs by @janithjay in
+  https://github.com/thunder-id/javascript-sdks/pull/212
+
+**Full Changelog**: https://github.com/thunder-id/javascript-sdks/compare/sdk/react/v1.34.0...sdk/react/v1.35.0
+
 ## 1.34.0
 
 ### 🚀 Features
