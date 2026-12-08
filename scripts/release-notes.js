@@ -8,12 +8,12 @@
 // notes, grouping the pull requests by their `Type/*` label as configured in .github/release.yml (the
 // same format as the thunder-id/thunderid releases), but it knows nothing about SDKs: it lists every
 // pull request merged since the previous tag, whatever package it changed. So this asks GitHub for
-// the notes since the SDK's previous tag (`sdk/<dir>/v*`), keeps only the pull requests that changed
+// the notes since the SDK's previous tag (`<dir>/v*`, or `sdk/<dir>/v*` before the release pull request flow), keeps only the pull requests that changed
 // files under the SDK's `packages/<dir>`, and drops the sections that end up empty. An SDK the plan
 // added as a dependent also gets a line saying which released SDK pulled it in.
 //
 // Usage: node scripts/release-notes.js <release.json> <out-dir>
-//   <release.json> is the plan with versions, as written by the release workflow's bump step.
+//   <release.json> is the plan with versions, as written by scripts/release-pr.js.
 // Runs before the SDKs are tagged, against the branch being released (GITHUB_REF_NAME). Writes the
 // GitHub release body to <out-dir>/<dir>.md and adds the same notes, under a `## <version>`
 // heading, to the top of packages/<dir>/CHANGELOG.md. Needs `gh`, authenticated through GH_TOKEN,
@@ -22,6 +22,7 @@
 import {execFileSync} from 'node:child_process';
 import {existsSync, mkdirSync, readFileSync, writeFileSync} from 'node:fs';
 import {join} from 'node:path';
+import {tagOf, tagsOf} from './release-plan.js';
 
 const [releaseFile, outDir] = process.argv.slice(2);
 if (!releaseFile || !outDir) {
@@ -37,15 +38,11 @@ function gh(...args) {
   return execFileSync('gh', args, {encoding: 'utf8', maxBuffer: 64 * 1024 * 1024});
 }
 
-function git(...args) {
-  return execFileSync('git', args, {encoding: 'utf8'}).trim();
-}
-
-// The SDK's newest tag other than the one being released, or none for its first release.
+// The SDK's newest tag in the release branch's own history other than the one being released, or none for its
+// first release. A maintenance branch does not see main's newer tags. Older releases were tagged `sdk/<dir>/v*`,
+// so both forms count.
 function previousTag(dir, tag) {
-  return git('tag', '--list', `sdk/${dir}/v*`, '--sort=-v:refname')
-    .split('\n')
-    .find((t) => t && t !== tag);
+  return tagsOf(dir, {merged: true}).find((entry) => entry.tag !== tag)?.tag;
 }
 
 // Pull requests are looked up once, as the same pull request usually appears in several SDKs' notes.
@@ -131,7 +128,7 @@ const release = JSON.parse(readFileSync(releaseFile, 'utf8'));
 mkdirSync(outDir, {recursive: true});
 
 for (const entry of release) {
-  const tag = `sdk/${entry.dir}/v${entry.version}`;
+  const tag = tagOf(entry.dir, entry.version);
   const previous = previousTag(entry.dir, tag);
   const args = ['api', `repos/${repo}/releases/generate-notes`, '-f', `tag_name=${tag}`, '--jq', '.body'];
   if (target) args.push('-f', `target_commitish=${target}`);

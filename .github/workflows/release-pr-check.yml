@@ -1,0 +1,161 @@
+# Guards the release pull request flow (see release.yml).
+#
+#   versions        Only a release pull request (`release/<base>` from this repository) may change an SDK's
+#                   version or CHANGELOG.md. Anything else would be published on merge without a release
+#                   pull request. Merges between released branches carry versions that were already released,
+#                   so they may too: `sync/main-to-next` into next (sync-next.yml), and next into main for a
+#                   major. A new public SDK is added at version 0.0.0, which is never published, so its first
+#                   release goes through a release pull request too.
+#   major-approval  A release pull request that moves an SDK to a new major (1.4.0 to 2.0.0-next.0, or
+#                   2.0.0-next.4 to 2.0.0) needs two approvals. It is worked out from the versions in the pull
+#                   request, so renaming the pull request does not change it.
+#
+# Uses:
+#   OS: ubuntu-latest
+
+name: "🔎 Release Check"
+
+on:
+  pull_request:
+    types: [opened, reopened, synchronize, edited, ready_for_review]
+  pull_request_review:
+    types: [submitted, dismissed]
+  merge_group:
+
+permissions:
+  contents: read
+  pull-requests: read
+
+jobs:
+  versions:
+    name: "🔒 Versions Change Only in a Release"
+    runs-on: ubuntu-latest
+    steps:
+      - name: Skip for merge queue
+        if: github.event_name == 'merge_group'
+        run: echo "Checked on the pull request."
+
+      - name: 📥 Checkout Code
+        if: github.event_name != 'merge_group'
+        uses: actions/checkout@34e114876b0b11c390a56381ad16ebd13914f8d5 # v4
+        with:
+          persist-credentials: false
+          fetch-depth: 0
+
+      - name: 🔒 Check Versions and CHANGELOGs
+        if: github.event_name != 'merge_group'
+        env:
+          BASE_SHA: ${{ github.event.pull_request.base.sha }}
+          HEAD_REF: ${{ github.event.pull_request.head.ref }}
+          BASE_REF: ${{ github.event.pull_request.base.ref }}
+          SAME_REPO: ${{ github.event.pull_request.head.repo.full_name == github.repository }}
+        run: |
+          set -euo pipefail
+          if [ "$SAME_REPO" = "true" ] && [ "$HEAD_REF" = "release/$BASE_REF" ]; then
+            echo "Release pull request: versions may change."
+            exit 0
+          fi
+          # A merge between released branches may carry versions, but only ones already released (tagged), so the
+          # branch it lands on never publishes another branch's unreleased version.
+          carrying=false
+          if [ "$SAME_REPO" = "true" ] && { [ "$HEAD_REF:$BASE_REF" = "sync/main-to-next:next" ] || [ "$HEAD_REF:$BASE_REF" = "next:main" ]; }; then
+            carrying=true
+          fi
+
+          changed=()
+          for file in $(git diff --name-only "$BASE_SHA" HEAD -- 'packages/*/package.json' 'packages/*/CHANGELOG.md'); do
+            case "$file" in
+              */CHANGELOG.md) [ "$carrying" = true ] || changed+=("$file") ;;
+              */package.json)
+                before=$(git show "$BASE_SHA:$file" 2>/dev/null | jq -r '.version // empty' || true)
+                after=$(jq -r '.version // empty' "$file" 2>/dev/null || true)
+                private=$(jq -r '.private // false' "$file" 2>/dev/null || echo false)
+                dir=$(basename "$(dirname "$file")")
+                if [ -n "$before" ] && [ "$before" != "$after" ] && [ "$carrying" = true ]; then
+                  if ! git rev-parse -q --verify "refs/tags/$dir/v$after" > /dev/null \
+                    && ! git rev-parse -q --verify "refs/tags/sdk/$dir/v$after" > /dev/null; then
+                    changed+=("$file ($before → $after, not released yet: merge this once $dir/v$after is tagged)")
+                  fi
+                elif [ -n "$before" ]; then
+                  [ "$before" != "$after" ] && changed+=("$file ($before → $after)")
+                elif [ -n "$after" ] && [ "$private" != "true" ] && [ "$after" != "0.0.0" ]; then
+                  changed+=("$file (a new SDK at $after: add it at 0.0.0, and the release pull request gives it its first version)")
+                fi
+                ;;
+            esac
+          done
+
+          if [ "${#changed[@]}" -gt 0 ]; then
+            printf '❌ Versions and CHANGELOGs are changed only by the release pull request:\n'
+            printf '  - %s\n' "${changed[@]}"
+            echo "Label this pull request instead (Type/Bug, Type/Improvement, Type/New Feature, breaking change); the release pull request picks the version."
+            exit 1
+          fi
+          echo "No versions or CHANGELOGs changed."
+
+  major-approval:
+    name: "⚠️ Major Release Needs Two Approvals"
+    runs-on: ubuntu-latest
+    steps:
+      - name: Check approvals
+        if: github.event_name != 'merge_group'
+        uses: actions/github-script@3a2844b7e9c422d3c10d287c895573f7108da1b3 # v9.0.0
+        with:
+          script: |
+            const pr = context.payload.pull_request;
+            const sameRepo = pr.head.repo?.full_name === `${context.repo.owner}/${context.repo.repo}`;
+            const carriesVersions = sameRepo && [`release/${pr.base.ref}`, 'next'].includes(pr.head.ref);
+            if (!carriesVersions) {
+              core.info('Not a release pull request.');
+              return;
+            }
+
+            // A new major: the major goes up, or a prerelease of a new major (2.0.0-next.4) becomes 2.0.0.
+            const parse = (v) => {
+              const m = /^(\d+)\.(\d+)\.(\d+)(-.+)?$/.exec(v ?? '');
+              return m && {major: +m[1], minor: +m[2], patch: +m[3], pre: Boolean(m[4])};
+            };
+            const versionAt = async (path, ref) => {
+              try {
+                const {data} = await github.rest.repos.getContent({owner: context.repo.owner, repo: context.repo.repo, path, ref});
+                return JSON.parse(Buffer.from(data.content, 'base64').toString('utf8')).version;
+              } catch (error) {
+                if (error.status === 404) return null;
+                throw error;
+              }
+            };
+            const files = await github.paginate(github.rest.pulls.listFiles, {
+              owner: context.repo.owner,
+              repo: context.repo.repo,
+              pull_number: pr.number,
+            });
+            const majors = [];
+            for (const {filename} of files.filter((f) => /^packages\/[^/]+\/package\.json$/.test(f.filename))) {
+              const before = parse(await versionAt(filename, pr.base.sha));
+              const after = parse(await versionAt(filename, pr.head.sha));
+              if (!before || !after) continue;
+              const newMajor = after.major > before.major
+                || (before.pre && !after.pre && after.major > 0 && after.minor === 0 && after.patch === 0);
+              if (newMajor) majors.push(filename);
+            }
+            if (majors.length === 0) {
+              core.info('No SDK moves to a new major.');
+              return;
+            }
+            core.info(`New major: ${majors.join(', ')}`);
+
+            const reviews = await github.paginate(github.rest.pulls.listReviews, {
+              owner: context.repo.owner,
+              repo: context.repo.repo,
+              pull_number: pr.number,
+            });
+            const latest = new Map();
+            for (const review of reviews) {
+              if (review.user && review.state !== 'COMMENTED') latest.set(review.user.login, review.state);
+            }
+            const approvals = [...latest.values()].filter((state) => state === 'APPROVED').length;
+            if (approvals < 2) {
+              core.setFailed(`This release contains a major version. It has ${approvals} approval(s) and needs 2.`);
+            } else {
+              core.info(`Major release approved by ${approvals} reviewers.`);
+            }

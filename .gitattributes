@@ -1,0 +1,5 @@
+# Used when sync-next.yml merges main into next, where both branches have released: keep the higher version of
+# an SDK (scripts/merge-version.js, set up by the workflow) and both branches' CHANGELOG entries. Without the
+# workflow's setup, git merges package.json as usual.
+packages/*/package.json merge=release-version
+packages/*/CHANGELOG.md merge=union

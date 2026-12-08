@@ -1,101 +1,47 @@
-# Entrypoint workflow for releasing JavaScript SDKs.
-# Tick the SDKs you changed. The plan job adds every SDK that depends on them (read from the
-# packages' package.json files, see scripts/release-plan.js), so a change to `browser` also
-# releases `react`, `vue` and the rest. Selected SDKs take `bump_type`; added dependents take a
-# patch. One job then bumps, builds and commits them together and publishes them in dependency
-# order.
+# Releases the SDKs through a release pull request.
+#
+# On every push to main, next, or a maintenance branch (`<major>.x`, `<dir>/<major>.<minor>.x`):
+#
+#   1. publish     Publishes every SDK whose package.json version has no `<dir>/v<version>` tag yet, which
+#                  only happens once a release pull request is merged (see release-pr-check.yml). It builds,
+#                  publishes to npm, tags, and creates a GitHub release with the SDK's CHANGELOG entry.
+#   2. release-pr  Works out the next release from the pull requests merged since each SDK's last tag, and opens
+#                  or updates the `release/<branch>` pull request with the new versions and CHANGELOG entries.
+#                  Each pull request's label sets the bump (scripts/release-plan.js): `breaking change` is a
+#                  major, `Type/New Feature` a minor, `Type/Bug` and `Type/Improvement` a patch, and
+#                  `skip-changelog` releases nothing. SDKs that depend on a released SDK get at least a patch.
+#
+# Run it by hand to retry a failed publish, or to refresh the release pull request after changing a label.
+#
+# Branch rules:
+#   main                 Any bump, stable versions. When next is merged in for a major, the next release
+#                        publishes the stable versions (2.0.0-next.4 to 2.0.0).
+#   next                 Main plus the work for the next major, kept in step with main by sync-next.yml. Any
+#                        bump, and every version is a prerelease (2.0.0-next.0, -next.1, ...) published under the
+#                        `next` dist-tag.
+#   <major>.x            Patches and minors on that major, for every SDK.
+#   <dir>/<maj>.<min>.x  Patches on that minor of one SDK, for example react/1.33.x. Only that SDK is released.
+# Maintenance branches are created by create-maintenance-branch.yml.
+# A stable version newer than npm's `latest` is published as `latest`; an older one as `release-<branch>`, with `/` as `-`
+# (release-1.x, release-react-1.33.x).
 
 name: 🚀 Release
 
 on:
+  push:
+    branches:
+      - main
+      - next
+      - '[0-9]+.x'
+      - '*/[0-9]+.[0-9]+.x'
   workflow_dispatch:
-    inputs:
-      bump_type:
-        description: 'Version bump for the SDKs you tick (SDKs that depend on them are added with a patch)'
-        required: true
-        type: choice
-        options:
-          - patch
-          - minor
-          - major
-        default: patch
 
-      confirm_major:
-        description: 'Check to confirm intentional major bump (required when bump_type is major)'
-        required: false
-        type: boolean
-        default: false
-
-      sdk_better_auth:
-        description: '@thunderid/better-auth'
-        required: false
-        type: boolean
-        default: false
-
-      sdk_browser:
-        description: '@thunderid/browser'
-        required: false
-        type: boolean
-        default: false
-
-      sdk_express:
-        description: '@thunderid/express'
-        required: false
-        type: boolean
-        default: false
-
-      sdk_javascript:
-        description: '@thunderid/javascript'
-        required: false
-        type: boolean
-        default: false
-
-      sdk_nextjs:
-        description: '@thunderid/nextjs'
-        required: false
-        type: boolean
-        default: false
-
-      sdk_node:
-        description: '@thunderid/node'
-        required: false
-        type: boolean
-        default: false
-
-      sdk_nuxt:
-        description: '@thunderid/nuxt'
-        required: false
-        type: boolean
-        default: false
-
-      sdk_react:
-        description: '@thunderid/react'
-        required: false
-        type: boolean
-        default: false
-
-      sdk_react_router:
-        description: '@thunderid/react-router'
-        required: false
-        type: boolean
-        default: false
-
-      sdk_tanstack_router:
-        description: '@thunderid/tanstack-router'
-        required: false
-        type: boolean
-        default: false
-
-      sdk_vue:
-        description: '@thunderid/vue'
-        required: false
-        type: boolean
-        default: false
+concurrency:
+  group: release-${{ github.ref_name }}
+  cancel-in-progress: false
 
 permissions:
-  contents: write
-  # IMPORTANT: DO NOT REMOVE. `id-token` is required for OIDC publishing.
-  id-token: write
+  contents: read
 
 env:
   RELEASE_GIT_USER_NAME: "thunderid[bot]"
@@ -103,14 +49,30 @@ env:
   NODE_VERSION: "lts/*"
 
 jobs:
+  pending:
+    name: 🔍 Find Unpublished Versions
+    runs-on: ubuntu-latest
+    outputs:
+      pending: ${{ steps.pending.outputs.pending }}
+    steps:
+      - name: 📥 Checkout Code
+        uses: actions/checkout@34e114876b0b11c390a56381ad16ebd13914f8d5 # v4
+        with:
+          persist-credentials: false
+          fetch-depth: 0
+
+      - name: 🔍 List Versions Without a Tag or a GitHub Release
+        id: pending
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: node scripts/release-plan.js pending
+
   test-e2e:
     name: 🎭 E2E (sample apps)
+    needs: [pending]
+    if: needs.pending.outputs.pending != '[]'
     runs-on: ubuntu-latest
     timeout-minutes: 40
-    # Least privilege: this job never pushes, comments, or writes to the repo — only the default
-    # GITHUB_TOKEN's read access is needed for checkout.
-    permissions:
-      contents: read
     steps:
       - name: 📥 Checkout Code
         uses: actions/checkout@34e114876b0b11c390a56381ad16ebd13914f8d5 # v4
@@ -123,55 +85,28 @@ jobs:
           node-version: ${{ env.NODE_VERSION }}
           artifact-name: playwright-report-release
 
-  plan:
-    name: 📋 Plan Release
-    needs: [test-e2e]
+  publish:
+    name: 📦 Publish
+    needs: [pending, test-e2e]
+    if: needs.pending.outputs.pending != '[]'
     runs-on: ubuntu-latest
+    # One publish at a time across all branches: the dist-tag is chosen from npm's `latest` and then published,
+    # and a maintenance branch publishing at the same time as main could otherwise move `latest` backwards.
+    concurrency:
+      group: release-publish
+      cancel-in-progress: false
     permissions:
-      contents: read
-    outputs:
-      plan: ${{ steps.plan.outputs.plan }}
-    steps:
-      - name: Guard against accidental major bump
-        if: github.event.inputs.bump_type == 'major' && github.event.inputs.confirm_major != 'true'
-        run: |
-          echo "❌ bump_type is 'major' but confirm_major is not checked. Enable confirm_major to proceed."
-          exit 1
-
-      - name: 📥 Checkout Code
-        uses: actions/checkout@34e114876b0b11c390a56381ad16ebd13914f8d5 # v4
-        with:
-          persist-credentials: false
-
-      # Adds every SDK that depends on a selected one, and orders the list so dependencies publish
-      # first. The plan is written to the job summary.
-      - name: 📋 Work out the SDKs to release
-        id: plan
-        env:
-          INPUTS: ${{ toJSON(github.event.inputs) }}
-          BUMP_TYPE: ${{ github.event.inputs.bump_type }}
-        run: |
-          selected=$(node -e '
-            const inputs = JSON.parse(process.env.INPUTS);
-            console.log(Object.keys(inputs)
-              .filter((key) => key.startsWith("sdk_") && String(inputs[key]) === "true")
-              .map((key) => key.slice(4).replace(/_/g, "-"))
-              .join(" "));
-          ')
-          node scripts/release-plan.js --bump "$BUMP_TYPE" $selected
-
-  release:
-    name: 🚀 Release SDKs
-    needs: [plan]
-    runs-on: ubuntu-latest
+      contents: write
+      # IMPORTANT: DO NOT REMOVE. `id-token` is required for OIDC publishing.
+      id-token: write
     env:
-      PLAN: ${{ needs.plan.outputs.plan }}
+      PENDING: ${{ needs.pending.outputs.pending }}
+      BRANCH: ${{ github.ref_name }}
     steps:
       - name: 📥 Checkout Code
         uses: actions/checkout@34e114876b0b11c390a56381ad16ebd13914f8d5 # v4
         with:
           token: ${{ secrets.THUNDERID_AUTOMATION_BOT }}
-          # Full history and tags, so the release notes can find each SDK's previous tag.
           fetch-depth: 0
 
       - name: 📦 Set up pnpm
@@ -189,81 +124,137 @@ jobs:
       - name: 📦 Install Dependencies
         run: pnpm install --frozen-lockfile
 
-      # Bumps every SDK in the plan before anything is built or published, so `workspace:^` ranges
-      # resolve to the new versions: an SDK released alongside its dependency depends on the
-      # version released with it.
-      - name: 🏷️ Bump Versions
-        run: |
-          echo "$PLAN" | jq -c '.[]' | while read -r entry; do
-            dir=$(jq -r '.dir' <<< "$entry")
-            bump=$(jq -r '.bump' <<< "$entry")
-            (cd "packages/$dir" && pnpm version "$bump" --no-git-tag-version --no-git-checks > /dev/null)
-          done
-          node -e '
-            const { readFileSync, writeFileSync } = require("node:fs");
-            const plan = JSON.parse(process.env.PLAN).map((entry) => ({
-              ...entry,
-              version: JSON.parse(readFileSync(`packages/${entry.dir}/package.json`, "utf8")).version,
-            }));
-            writeFileSync(`${process.env.RUNNER_TEMP}/release.json`, JSON.stringify(plan));
-            for (const { name, currentVersion, version } of plan) console.log(`${name}: ${currentVersion} → ${version}`);
-          '
-
       - name: 🔨 Build
         run: |
-          filters=$(jq -r '.[] | "--filter=\(.name)"' "$RUNNER_TEMP/release.json")
+          filters=$(jq -r '.[] | "--filter=\(.name)"' <<< "$PENDING")
           pnpm turbo run build $filters
 
-      # Each SDK's notes list the pull requests that changed it since its previous tag, grouped by
-      # their `Type/*` label (.github/release.yml, enforced by pr-label-check.yml), in the same
-      # format as the thunder-id/thunderid releases. The same notes go to the top of the SDK's
-      # CHANGELOG.md, which the release commit carries. See scripts/release-notes.js.
-      - name: 📝 Generate Release Notes & CHANGELOGs
-        env:
-          GH_TOKEN: ${{ secrets.THUNDERID_AUTOMATION_BOT }}
-        run: node scripts/release-notes.js "$RUNNER_TEMP/release.json" "$RUNNER_TEMP/notes"
-
-      - name: 📤 Commit, Tag & Push
-        run: |
-          git config user.name "${{ env.RELEASE_GIT_USER_NAME }}"
-          git config user.email "${{ env.RELEASE_GIT_USER_EMAIL }}"
-          release="$RUNNER_TEMP/release.json"
-
-          jq -r '.[] | "packages/\(.dir)/package.json packages/\(.dir)/CHANGELOG.md"' "$release" | xargs git add
-          selected=$(jq -r '[.[] | select(.selected) | "\(.name)@\(.version)"] | join(", ")' "$release")
-          added=$(jq '[.[] | select(.selected | not)] | length' "$release")
-          subject="[Release] $selected"
-          [ "$added" -gt 0 ] && subject="$subject and $added dependent SDK(s)"
-          body=$(jq -r '.[] | "- \(.name)@\(.version) (\(.reason))"' "$release")
-          git diff --cached --quiet || git commit -m "$subject" -m "$body"
-
-          for i in $(seq 1 5); do
-            git pull --rebase origin ${{ github.ref_name }}
-            git push origin HEAD:${{ github.ref_name }} && break
-            [ "$i" -eq 5 ] && exit 1
-            sleep $((i * 3))
-          done
-
-          tags=$(jq -r '.[] | "sdk/\(.dir)/v\(.version)"' "$release")
-          for tag in $tags; do git tag "$tag"; done
-          git push origin $tags
-
-      # Publishes in plan order, which puts every SDK after the SDKs it depends on.
       - name: 📦 Publish to npm
         env:
           NODE_AUTH_TOKEN: ${{ secrets.NPM_TOKEN }}
         run: |
-          for dir in $(jq -r '.[].dir' "$RUNNER_TEMP/release.json"); do
-            (cd "packages/$dir" && pnpm publish --no-git-checks --access public --provenance)
+          set -euo pipefail
+          : > "$RUNNER_TEMP/dist-tags"
+
+          # `npm view`, failing the run on anything but "not on npm", so a registry hiccup is never read as
+          # "no latest" (which would publish an old version as `latest`).
+          npm_view() {
+            local out err
+            err="$RUNNER_TEMP/npm-view.err"
+            if out=$(cd "$RUNNER_TEMP" && npm view "$@" 2> "$err"); then
+              printf '%s' "$out"
+            elif grep -q 'E404' "$err"; then
+              printf ''
+            else
+              cat "$err" >&2
+              echo "❌ npm view $* failed." >&2
+              return 1
+            fi
+          }
+
+          jq -c '.[]' <<< "$PENDING" | while read -r entry; do
+            name=$(jq -r '.name' <<< "$entry")
+            dir=$(jq -r '.dir' <<< "$entry")
+            version=$(jq -r '.version' <<< "$entry")
+
+            if [[ "$version" == *-* ]]; then
+              tag="${version#*-}"; tag="${tag%%.*}"
+            else
+              latest=$(npm_view "$name" dist-tags.latest)
+              if [ -z "$latest" ] || [ "$(printf '%s\n%s\n' "$latest" "$version" | sort -V | tail -1)" = "$version" ]; then
+                tag=latest
+              else
+                tag="release-${BRANCH//\//-}"
+              fi
+            fi
+            echo "$dir $tag" >> "$RUNNER_TEMP/dist-tags"
+
+            existing=$(npm_view "$name@$version" version)
+            if [ -n "$existing" ]; then
+              echo "⏭️ $name@$version is already on npm."
+              continue
+            fi
+            echo "📤 $name@$version → $tag"
+            (cd "packages/$dir" && pnpm publish --no-git-checks --access public --provenance --tag "$tag")
           done
+
+      - name: 🏷️ Tag
+        run: |
+          set -euo pipefail
+          git checkout -- packages
+          new=()
+          for tag in $(jq -r '.[].tag' <<< "$PENDING"); do
+            if git rev-parse -q --verify "refs/tags/$tag" > /dev/null; then
+              echo "⏭️ $tag already exists."
+            else
+              git tag "$tag"
+              new+=("$tag")
+            fi
+          done
+          [ "${#new[@]}" -eq 0 ] || git push origin "${new[@]}"
 
       - name: 🚀 Create GitHub Releases
         env:
           GH_TOKEN: ${{ secrets.THUNDERID_AUTOMATION_BOT }}
         run: |
-          jq -c '.[]' "$RUNNER_TEMP/release.json" | while read -r entry; do
+          set -euo pipefail
+          jq -c '.[]' <<< "$PENDING" | while read -r entry; do
             dir=$(jq -r '.dir' <<< "$entry")
-            tag=$(jq -r '"sdk/\(.dir)/v\(.version)"' <<< "$entry")
+            version=$(jq -r '.version' <<< "$entry")
+            tag=$(jq -r '.tag' <<< "$entry")
             title=$(jq -r '"\(.title) v\(.version)"' <<< "$entry")
-            gh release create "$tag" --title "$title" --notes-file "$RUNNER_TEMP/notes/$dir.md"
+            dist_tag=$(awk -v d="$dir" '$1 == d {print $2}' "$RUNNER_TEMP/dist-tags")
+            if gh release view "$tag" --json tagName > /dev/null 2>&1; then
+              echo "⏭️ $tag already has a GitHub release."
+              continue
+            fi
+
+            node --input-type=module -e "
+              import {changelogSection} from './scripts/release-plan.js';
+              process.stdout.write(changelogSection(process.argv[1], process.argv[2]) || 'See CHANGELOG.md.');
+            " "$dir" "$version" > "$RUNNER_TEMP/notes.md"
+
+            args=(--title "$title" --notes-file "$RUNNER_TEMP/notes.md" --verify-tag)
+            [[ "$version" == *-* ]] && args+=(--prerelease)
+            [ "$dist_tag" != latest ] && args+=(--latest=false)
+            gh release create "$tag" "${args[@]}"
           done
+
+  release-pr:
+    name: 📝 Update Release Pull Request
+    needs: [pending, publish]
+    # Only once the merged release is out: with versions still to publish (say E2E failed), the next release would
+    # be worked out from a version that was never published.
+    if: ${{ !cancelled() && needs.pending.result == 'success' && (needs.pending.outputs.pending == '[]' || needs.publish.result == 'success') }}
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+      pull-requests: write
+    steps:
+      - name: 📥 Checkout Code
+        uses: actions/checkout@34e114876b0b11c390a56381ad16ebd13914f8d5 # v4
+        with:
+          token: ${{ secrets.THUNDERID_AUTOMATION_BOT }}
+          fetch-depth: 0
+
+      - name: 🏷️ Fetch New Tags
+        run: git fetch --tags --force origin
+
+      - name: 📦 Set up pnpm
+        uses: pnpm/action-setup@b906affcce14559ad1aafd4ab0e942779e9f58b1 # v4.3.0
+        with:
+          version: latest
+
+      - name: ⚙️ Set up Node.js
+        uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4
+        with:
+          node-version: ${{ env.NODE_VERSION }}
+          cache: 'pnpm'
+
+      - name: 📦 Install Dependencies
+        run: pnpm install --frozen-lockfile
+
+      - name: 📝 Open or Update the Release Pull Request
+        env:
+          GH_TOKEN: ${{ secrets.THUNDERID_AUTOMATION_BOT }}
+        run: node scripts/release-pr.js
