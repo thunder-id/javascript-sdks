@@ -1286,6 +1286,7 @@ export type {
   OrganizationUnitUserListResponse,
   OverlayRule,
   PresentationDefinition,
+  PresentationDefinitionBase,
   PresentationDefinitionRequest,
   PresentationDefinitionSummary,
   RegisterClientConfig,
