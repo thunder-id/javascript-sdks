@@ -1,0 +1,138 @@
+# Backports a merged pull request to a maintenance branch.
+#
+# Add a `backport <branch>` label to a pull request against main, for example `backport 1.x` or
+# `backport react/1.33.x`, before or after it merges. Once it is merged, this cherry-picks it onto a new branch off
+# <branch> and opens a pull request with the same title and type labels, so the fix reaches that branch's release
+# pull request. If the cherry-pick conflicts, the conflict markers are committed and the pull request is opened as
+# a draft, to be resolved by hand. The labels are created with the branch (create-maintenance-branch.yml).
+#
+# Uses:
+#   OS: ubuntu-latest
+
+name: 🍒 Backport
+
+on:
+  pull_request_target:
+    types: [closed, labeled]
+
+permissions:
+  contents: read
+
+jobs:
+  targets:
+    name: 🎯 Find Backport Targets
+    if: github.event.pull_request.merged == true
+    runs-on: ubuntu-latest
+    outputs:
+      targets: ${{ steps.targets.outputs.targets }}
+    steps:
+      - name: 🎯 Read the backport labels
+        id: targets
+        env:
+          EVENT: ${{ github.event.action }}
+          LABEL: ${{ github.event.label.name }}
+          LABELS: ${{ toJSON(github.event.pull_request.labels.*.name) }}
+        run: |
+          if [ "$EVENT" = "labeled" ]; then
+            labels=$(jq -cn --arg l "$LABEL" '[$l]')
+          else
+            labels="$LABELS"
+          fi
+          targets=$(jq -c '[.[] | select(startswith("backport ")) | ltrimstr("backport ")]' <<< "$labels")
+          echo "targets=$targets" >> "$GITHUB_OUTPUT"
+          echo "Backport targets: $targets"
+
+  backport:
+    name: 🍒 Backport to ${{ matrix.target }}
+    needs: [targets]
+    if: needs.targets.outputs.targets != '[]'
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+      pull-requests: write
+    strategy:
+      fail-fast: false
+      matrix:
+        target: ${{ fromJSON(needs.targets.outputs.targets) }}
+    env:
+      TARGET: ${{ matrix.target }}
+      PR_NUMBER: ${{ github.event.pull_request.number }}
+      PR_TITLE: ${{ github.event.pull_request.title }}
+      MERGE_SHA: ${{ github.event.pull_request.merge_commit_sha }}
+      LABELS: ${{ toJSON(github.event.pull_request.labels.*.name) }}
+      GH_TOKEN: ${{ secrets.THUNDERID_AUTOMATION_BOT }}
+      RELEASE_GIT_USER_NAME: "thunderid[bot]"
+      RELEASE_GIT_USER_EMAIL: "thunderid[bot]@users.noreply.thunderid.dev"
+    steps:
+      # Checks out only the base repository's own branches; nothing from the pull request's head is run.
+      - name: 📥 Checkout Code
+        uses: actions/checkout@34e114876b0b11c390a56381ad16ebd13914f8d5 # v4
+        with:
+          token: ${{ secrets.THUNDERID_AUTOMATION_BOT }}
+          fetch-depth: 0
+
+      - name: 🍒 Cherry-pick and open the pull request
+        run: |
+          set -euo pipefail
+          if ! git ls-remote --exit-code --heads origin "refs/heads/$TARGET" > /dev/null; then
+            gh pr comment "$PR_NUMBER" --body "🍒 Could not backport to \`$TARGET\`: the branch does not exist. Create it with the 🌿 Create Maintenance Branch workflow, then remove and re-add the label."
+            exit 1
+          fi
+
+          branch="backport/$PR_NUMBER-to-${TARGET//\//-}"
+          existing=$(gh pr list --head "$branch" --base "$TARGET" --state all --json url --jq '.[0].url // empty')
+          if [ -n "$existing" ]; then
+            echo "⏭️ The backport already exists: $existing"
+            exit 0
+          fi
+
+          git config user.name "$RELEASE_GIT_USER_NAME"
+          git config user.email "$RELEASE_GIT_USER_EMAIL"
+          conflicted=false
+          if git ls-remote --exit-code --heads origin "refs/heads/$branch" > /dev/null; then
+            # A run pushed the branch but failed to open the pull request: open it from what was pushed.
+            echo "♻️ $branch exists without a pull request."
+            git checkout -q -B "$branch" "origin/$branch"
+            if git grep -qE '^(<<<<<<<|>>>>>>>) ' HEAD -- .; then conflicted=true; fi
+          else
+            git checkout -q -B "$branch" "origin/$TARGET"
+
+            if [ "$(git rev-list --parents -n 1 "$MERGE_SHA" | wc -w)" -gt 2 ]; then
+              commits="$MERGE_SHA"
+              pick=(git cherry-pick -x -m 1)
+            else
+              # Squash or rebase merge: replay the pull request's own commits. A fork's commits are not in the
+              # clone, so fetch them from the pull request's ref in this repository. Nothing from them is run.
+              git fetch -q origin "refs/pull/$PR_NUMBER/head"
+              commits=$(gh api --paginate "repos/$GITHUB_REPOSITORY/pulls/$PR_NUMBER/commits" --jq '.[].sha')
+              pick=(git cherry-pick -x)
+            fi
+
+            for commit in $commits; do
+              if ! "${pick[@]}" "$commit"; then
+                conflicted=true
+                git add -A
+                git -c core.editor=true cherry-pick --continue || git commit --no-edit --allow-empty
+              fi
+            done
+            git push origin "HEAD:refs/heads/$branch"
+          fi
+
+          body_file="$RUNNER_TEMP/body.md"
+          {
+            echo "Backport of #$PR_NUMBER to \`$TARGET\`."
+            echo ""
+            if [ "$conflicted" = true ]; then
+              echo "> [!WARNING]"
+              echo "> The cherry-pick conflicted. The conflict markers are committed: resolve them on \`$branch\`, then mark this pull request ready."
+            fi
+          } > "$body_file"
+
+          args=(--base "$TARGET" --head "$branch" --title "$PR_TITLE ($TARGET)" --body-file "$body_file")
+          [ "$conflicted" = true ] && args+=(--draft)
+          while read -r label; do
+            [ -n "$label" ] && args+=(--label "$label")
+          done < <(jq -r '.[] | select(startswith("Type/") or . == "breaking change" or . == "skip-changelog" or startswith("parity/"))' <<< "$LABELS")
+
+          url=$(gh pr create "${args[@]}")
+          gh pr comment "$PR_NUMBER" --body "🍒 Backport to \`$TARGET\`: $url$([ "$conflicted" = true ] && echo ' (draft: it has conflicts to resolve)')"

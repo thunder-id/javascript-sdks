@@ -1,0 +1,180 @@
+# Keeps `next` in step with main. `next` is main plus the work for the next major, released as `next`
+# prereleases (see release.yml), so every fix and feature merged to main has to reach it too.
+#
+# After every release run on main (so main's new versions are already tagged), this brings `sync/main-to-next` up to
+# date with next and then with main, and opens or updates a pull request from it to next. Both branches release, so
+# both change versions and CHANGELOGs; those are resolved here (.gitattributes): each SDK keeps the higher of the two
+# versions, and its CHANGELOG keeps both branches' entries, formatted. A conflicting pnpm-lock.yaml is regenerated.
+# Any other conflict is committed with its markers and the pull request stays a draft, with a warning, until no
+# markers are left on `sync/main-to-next`. Resolve them there; later runs merge on top of that work.
+#
+# Merge the pull request with a merge commit, never squash it: next has to contain main's commits, or the next
+# sync conflicts again and next's release pull request lists main's changes a second time.
+#
+# Does nothing until a `next` branch exists. Create it from main when the work for the next major starts.
+#
+# Uses:
+#   OS: ubuntu-latest
+
+name: 🔀 Sync Next
+
+on:
+  workflow_run:
+    workflows: ["🚀 Release"]
+    types: [completed]
+    branches: [main]
+  workflow_dispatch:
+
+concurrency:
+  group: sync-next
+  cancel-in-progress: false
+
+permissions:
+  contents: read
+
+env:
+  NEXT_BRANCH: next
+  SYNC_BRANCH: sync/main-to-next
+  RELEASE_GIT_USER_NAME: "thunderid[bot]"
+  RELEASE_GIT_USER_EMAIL: "thunderid[bot]@users.noreply.thunderid.dev"
+  NODE_VERSION: "lts/*"
+
+jobs:
+  sync:
+    name: 🔀 Merge main into next
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+      pull-requests: write
+    env:
+      GH_TOKEN: ${{ secrets.THUNDERID_AUTOMATION_BOT }}
+    steps:
+      - name: 📥 Checkout Code
+        uses: actions/checkout@34e114876b0b11c390a56381ad16ebd13914f8d5 # v4
+        with:
+          token: ${{ secrets.THUNDERID_AUTOMATION_BOT }}
+          fetch-depth: 0
+
+      - name: 🔍 Check for next
+        id: next
+        run: |
+          # `--exit-code` exits 2 when the branch is missing; anything else non-zero is a failed query.
+          status=0
+          git ls-remote --exit-code --heads origin "refs/heads/$NEXT_BRANCH" > /dev/null || status=$?
+          case "$status" in
+            0) echo "exists=true" >> "$GITHUB_OUTPUT" ;;
+            2)
+              echo "⏭️ There is no $NEXT_BRANCH branch."
+              echo "exists=false" >> "$GITHUB_OUTPUT"
+              ;;
+            *)
+              echo "❌ Could not query origin for $NEXT_BRANCH (git ls-remote exited $status)."
+              exit 1
+              ;;
+          esac
+
+      - name: 📦 Set up pnpm
+        if: steps.next.outputs.exists == 'true'
+        uses: pnpm/action-setup@b906affcce14559ad1aafd4ab0e942779e9f58b1 # v4.3.0
+        with:
+          version: latest
+
+      - name: ⚙️ Set up Node.js
+        if: steps.next.outputs.exists == 'true'
+        uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4
+        with:
+          node-version: ${{ env.NODE_VERSION }}
+
+      - name: 🔀 Merge and open the pull request
+        if: steps.next.outputs.exists == 'true'
+        run: |
+          set -euo pipefail
+          git fetch -q origin main "$NEXT_BRANCH"
+          main=$(git rev-parse origin/main)
+          next=$(git rev-parse "origin/$NEXT_BRANCH")
+
+          # The merge driver runs from main's copy, whatever next has.
+          tools="$RUNNER_TEMP/release-tools"
+          mkdir -p "$tools"
+          cp scripts/merge-version.js scripts/release-plan.js "$tools/"
+          git config user.name "$RELEASE_GIT_USER_NAME"
+          git config user.email "$RELEASE_GIT_USER_EMAIL"
+          git config merge.release-version.driver "node $tools/merge-version.js %O %A %B"
+
+          pr=$(gh pr list --head "$SYNC_BRANCH" --base "$NEXT_BRANCH" --state open --json number --jq '.[0].number // empty')
+          if [ -n "$pr" ]; then
+            git checkout -q -B "$SYNC_BRANCH" "origin/$SYNC_BRANCH"
+          else
+            git checkout -q -B "$SYNC_BRANCH" "$next"
+          fi
+          # Merge with main's .gitattributes, in case next's is older.
+          git show "$main:.gitattributes" > .git/info/attributes
+
+          if git merge-base --is-ancestor "$main" HEAD && git merge-base --is-ancestor "$next" HEAD; then
+            echo "✅ $SYNC_BRANCH already has main ($main) and $NEXT_BRANCH ($next)."
+            exit 0
+          fi
+
+          # Merges one branch in. Version, CHANGELOG and lockfile conflicts are resolved; others keep their markers.
+          merge_in() {
+            local ref=$1 message=$2 unresolved
+            git merge-base --is-ancestor "$ref" HEAD && return 0
+            if ! git merge --no-ff --no-edit -m "$message" "$ref"; then
+              unresolved=$(git diff --name-only --diff-filter=U)
+              if [ "$unresolved" = "pnpm-lock.yaml" ]; then
+                git checkout --ours pnpm-lock.yaml
+                pnpm install --lockfile-only --ignore-scripts
+                git add pnpm-lock.yaml
+              elif [ -n "$unresolved" ]; then
+                echo "⚠️ Conflicts with $ref to resolve by hand:"
+                echo "$unresolved"
+                git add -A
+              fi
+              git -c core.editor=true commit --no-edit
+            fi
+          }
+          # next first, so the pull request is never based on an old next, then main.
+          merge_in "$next" "Update $SYNC_BRANCH with $NEXT_BRANCH"
+          merge_in "$main" "Sync main into $NEXT_BRANCH"
+
+          # Markers left on the branch, from this run or an earlier one not yet resolved.
+          markers=$(git grep -lE '^(<<<<<<<|>>>>>>>)( |$)' HEAD -- . | sed 's/^HEAD://' || true)
+          conflicted=false
+          [ -n "$markers" ] && conflicted=true
+
+          # `merge=union` can join two CHANGELOG entries without the blank line between them. Format them the way
+          # the repository's own check does.
+          if [ "$conflicted" = false ]; then
+            pnpm install --no-frozen-lockfile --ignore-scripts
+            pnpm exec prettier --write 'packages/*/CHANGELOG.md' > /dev/null
+            git add -A -- packages pnpm-lock.yaml
+            if ! git diff --cached --quiet; then
+              git commit -q -m "Format the CHANGELOGs after syncing main into $NEXT_BRANCH"
+            fi
+          fi
+          git push --force-with-lease origin "HEAD:refs/heads/$SYNC_BRANCH"
+
+          body_file="$RUNNER_TEMP/body.md"
+          {
+            echo "Brings \`main\` (\`${main:0:8}\`) into \`$NEXT_BRANCH\`. Updated after every release run on \`main\` by sync-next.yml."
+            echo ""
+            echo "Each SDK keeps the higher of the two versions and both branches' CHANGELOG entries. Merge this with a **merge commit**, not a squash, so \`$NEXT_BRANCH\` contains \`main\`'s commits."
+            if [ "$conflicted" = true ]; then
+              echo ""
+              echo "> [!WARNING]"
+              echo "> These files still have conflict markers. Resolve them on \`$SYNC_BRANCH\`, then mark this pull request ready:"
+              echo ">"
+              while read -r file; do echo "> - \`$file\`"; done <<< "$markers"
+            fi
+          } > "$body_file"
+
+          if [ -n "$pr" ]; then
+            gh pr edit "$pr" --body-file "$body_file"
+            if [ "$conflicted" = true ]; then
+              gh pr ready "$pr" --undo || true
+            fi
+          else
+            args=(--base "$NEXT_BRANCH" --head "$SYNC_BRANCH" --title "Sync main into $NEXT_BRANCH" --body-file "$body_file" --label skip-changelog)
+            [ "$conflicted" = true ] && args+=(--draft)
+            gh pr create "${args[@]}"
+          fi

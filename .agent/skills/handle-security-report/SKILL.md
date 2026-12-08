@@ -43,7 +43,7 @@ date the 90-day embargo ends.
 
 1. Reproduce on the latest release, using only local or test environments.
 2. Find the affected range. `npm view @thunderid/<package> versions --json` lists every published version. Use `git log -S '<vulnerable code>'` on the default branch
-   to find when the code arrived. Release tags look like `sdk/<package>/vX.Y.Z` (for example `sdk/nextjs/v1.28.1`).
+   to find when the code arrived. Release tags look like `<package>/vX.Y.Z` (for example `nextjs/v1.31.0`); earlier releases are tagged `sdk/<package>/vX.Y.Z` (for example `sdk/nextjs/v1.28.1`).
 3. A fix in a lower package (`@thunderid/javascript`, `@thunderid/browser`, `@thunderid/node`) reaches users only through the framework packages that depend on it, so list every published package that ships the vulnerable code.
 4. Check whether the sibling SDKs share the flaw. If one does, start its private report now, and
    coordinate the fixes and the disclosure, so no advisory publishes the mechanism while a sibling is

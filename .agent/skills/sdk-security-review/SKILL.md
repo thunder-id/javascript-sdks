@@ -9,9 +9,12 @@ A focused review of what changed, small enough to run before every release.
 
 ## 1. Scope
 
-1. Packages are released independently, each with its own tag (for example `sdk/nextjs/v1.28.1`). For each package in
-   scope, find its last release tag: `git tag --list 'sdk/<package>/v*' --sort=-v:refname | head -1`.
-2. Diff each package against its own tag: `git diff --stat sdk/<package>/vX.Y.Z..HEAD -- packages/<package>`.
+1. Packages are released independently, each with its own tag (for example `nextjs/v1.31.0`; earlier releases are
+   tagged `sdk/nextjs/v1.28.1`). For each package in scope, find its last release tag:
+   `node --input-type=module -e "import {tagsOf} from './scripts/release-plan.js'; console.log(tagsOf('<package>', {merged: true})[0]?.tag)"`,
+   which reads both forms and only the tags in the checked-out branch's history, so on a maintenance branch such as
+   `react/1.33.x` it finds that branch's release, not main's.
+2. Diff each package against its own tag: `git diff --stat <tag>..HEAD -- packages/<package>`.
    A single tag as the baseline for every package misses changes to packages released earlier.
    For a pull request, use its diff instead.
 3. Read in full every changed file that handles sign-in, callbacks, tokens, sessions, storage,
