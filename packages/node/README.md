@@ -26,6 +26,25 @@ sign-in to an application. The
 
 See the [Node.js SDK API reference](https://thunderid.dev/docs/next/sdks-and-tools/node/overview/).
 
+## Playground
+
+The [Node.js playground](https://github.com/thunder-id/javascript-sdks/tree/main/playgrounds/node) is a plain
+`node:http` server that runs `@thunderid/node` from the source in this repository, with an operations explorer for every
+`ThunderIDNodeClient` method that shows the HTTP requests and an SDK trace. It is not published.
+
+To run it against a ThunderID server, clone the repository and, from its root:
+
+```bash
+pnpm install
+pnpm build
+cp playgrounds/node/.env.example playgrounds/node/.env
+pnpm --filter @thunderid/playground-node dev
+```
+
+Then open http://localhost:3003. The
+[playground README](https://github.com/thunder-id/javascript-sdks/tree/main/playgrounds/node#readme) covers the
+application to register and the variables to set in `.env`.
+
 ## Contributing
 
 See the [Contributing Guide](https://thunderid.dev/community/overview) for the ways to contribute, and

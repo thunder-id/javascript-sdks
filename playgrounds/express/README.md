@@ -1,3 +1,5 @@
+![ThunderID Express playground](https://raw.githubusercontent.com/thunder-id/javascript-sdks/main/.github/assets/banners/playground-express.png)
+
 # Express playground
 
 A playground for `@thunderid/express`, built against the SDK source in this workspace. It runs an Express server that

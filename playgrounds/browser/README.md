@@ -1,3 +1,5 @@
+![ThunderID Browser playground](https://raw.githubusercontent.com/thunder-id/javascript-sdks/main/.github/assets/banners/playground-browser.png)
+
 # ThunderID Browser Playground
 
 A framework-free TypeScript and Vite app that exercises every capability of `@thunderid/browser` and its

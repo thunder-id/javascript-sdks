@@ -26,6 +26,26 @@ sign-in to an application. The
 
 See the [Nuxt SDK API reference](https://thunderid.dev/docs/next/sdks-and-tools/nuxt/overview/).
 
+## Playground
+
+The [Nuxt playground](https://github.com/thunder-id/javascript-sdks/tree/main/playgrounds/nuxt) is a Nuxt app that runs
+`@thunderid/nuxt` from the source in this repository, with client and server capability checks, a component explorer,
+live composables, and a Server page with the SSR context, the server session, and an API explorer for the module routes.
+It is not published.
+
+To run it against a ThunderID server, clone the repository and, from its root:
+
+```bash
+pnpm install
+pnpm build
+cp playgrounds/nuxt/.env.example playgrounds/nuxt/.env
+pnpm --filter @thunderid/playground-nuxt dev
+```
+
+Then open http://localhost:3002. The
+[playground README](https://github.com/thunder-id/javascript-sdks/tree/main/playgrounds/nuxt#readme) covers the
+application to register and the variables to set in `.env`.
+
 ## Contributing
 
 See the [Contributing Guide](https://thunderid.dev/community/overview) for the ways to contribute, and

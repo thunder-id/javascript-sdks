@@ -105,6 +105,69 @@
       "title": "Vue <accent>SDK</accent>",
       "desc": "ThunderID for Vue developers. Enterprise-grade identity management components. Secure by default, effortless by design.",
       "logo": "vue"
+    },
+    {
+      "name": "playgrounds/browser",
+      "file": "playground-browser.png",
+      "alt": "ThunderID Browser playground",
+      "eyebrow": "Playground",
+      "title": "Browser <accent>Playground</accent>",
+      "desc": "Exercises every capability of the ThunderID Browser SDK from the source in this repository.",
+      "logo": "browser"
+    },
+    {
+      "name": "playgrounds/express",
+      "file": "playground-express.png",
+      "alt": "ThunderID Express playground",
+      "eyebrow": "Playground",
+      "title": "Express <accent>Playground</accent>",
+      "desc": "Exercises every capability of the ThunderID Express SDK from the source in this repository.",
+      "logo": "express"
+    },
+    {
+      "name": "playgrounds/nextjs",
+      "file": "playground-nextjs.png",
+      "alt": "ThunderID Next.js playground",
+      "eyebrow": "Playground",
+      "title": "Next.js <accent>Playground</accent>",
+      "desc": "Exercises every capability of the ThunderID Next.js SDK from the source in this repository.",
+      "logo": "nextjs"
+    },
+    {
+      "name": "playgrounds/node",
+      "file": "playground-node.png",
+      "alt": "ThunderID Node.js playground",
+      "eyebrow": "Playground",
+      "title": "Node.js <accent>Playground</accent>",
+      "desc": "Exercises every capability of the ThunderID Node.js SDK from the source in this repository.",
+      "logo": "node"
+    },
+    {
+      "name": "playgrounds/nuxt",
+      "file": "playground-nuxt.png",
+      "alt": "ThunderID Nuxt playground",
+      "eyebrow": "Playground",
+      "title": "Nuxt <accent>Playground</accent>",
+      "desc": "Exercises every capability of the ThunderID Nuxt SDK from the source in this repository.",
+      "logo": "nuxt"
+    },
+    {
+      "name": "playgrounds/react",
+      "file": "playground-react.png",
+      "alt": "ThunderID React playground",
+      "eyebrow": "Playground",
+      "title": "React <accent>Playground</accent>",
+      "desc": "Exercises every capability of the ThunderID React SDK from the source in this repository.",
+      "logo": "react"
+    },
+    {
+      "name": "playgrounds/vue",
+      "file": "playground-vue.png",
+      "alt": "ThunderID Vue playground",
+      "eyebrow": "Playground",
+      "title": "Vue <accent>Playground</accent>",
+      "desc": "Exercises every capability of the ThunderID Vue SDK from the source in this repository.",
+      "logo": "vue"
     }
   ]
 }

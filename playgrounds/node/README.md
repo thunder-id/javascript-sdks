@@ -1,3 +1,5 @@
+![ThunderID Node.js playground](https://raw.githubusercontent.com/thunder-id/javascript-sdks/main/.github/assets/banners/playground-node.png)
+
 # Node.js playground
 
 A playground for `@thunderid/node`, built against the SDK source in this workspace. It runs a plain `node:http` server

@@ -27,6 +27,25 @@ result.
 
 See the [Express SDK API reference](https://thunderid.dev/docs/next/sdks-and-tools/express/overview/).
 
+## Playground
+
+The [Express playground](https://github.com/thunder-id/javascript-sdks/tree/main/playgrounds/express) is an Express
+server that runs `@thunderid/express` from the source in this repository, with an API explorer for the
+`@thunderid/express` handlers and protected routes that shows an SDK trace. It is not published.
+
+To run it against a ThunderID server, clone the repository and, from its root:
+
+```bash
+pnpm install
+pnpm build
+cp playgrounds/express/.env.example playgrounds/express/.env
+pnpm --filter @thunderid/playground-express dev
+```
+
+Then open http://localhost:3000. The
+[playground README](https://github.com/thunder-id/javascript-sdks/tree/main/playgrounds/express#readme) covers the
+application to register and the variables to set in `.env`.
+
 ## Contributing
 
 See the [Contributing Guide](https://thunderid.dev/community/overview) for the ways to contribute, and

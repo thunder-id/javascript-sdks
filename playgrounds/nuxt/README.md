@@ -1,3 +1,5 @@
+![ThunderID Nuxt playground](https://raw.githubusercontent.com/thunder-id/javascript-sdks/main/.github/assets/banners/playground-nuxt.png)
+
 # ThunderID Nuxt Playground
 
 A Nuxt 3 app that exercises every capability of `@thunderid/nuxt`, in the browser and on the Nuxt server, against a

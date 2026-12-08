@@ -27,6 +27,26 @@ result.
 
 See the [Browser SDK API reference](https://thunderid.dev/docs/next/sdks-and-tools/browser/overview/).
 
+## Playground
+
+The [Browser playground](https://github.com/thunder-id/javascript-sdks/tree/main/playgrounds/browser) is a
+framework-free TypeScript and Vite app that runs `@thunderid/browser` from the source in this repository, with
+capability checks against `ThunderIDBrowserClient` with a live `on()` hook log, an explorer for the UI helpers, and
+tokens. It is not published.
+
+To run it against a ThunderID server, clone the repository and, from its root:
+
+```bash
+pnpm install
+pnpm build
+cp playgrounds/browser/.env.example playgrounds/browser/.env
+pnpm --filter @thunderid/playground-browser dev
+```
+
+Then open http://localhost:5175. The
+[playground README](https://github.com/thunder-id/javascript-sdks/tree/main/playgrounds/browser#readme) covers the
+application to register and the variables to set in `.env`.
+
 ## Contributing
 
 See the [Contributing Guide](https://thunderid.dev/community/overview) for the ways to contribute, and

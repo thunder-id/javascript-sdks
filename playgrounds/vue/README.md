@@ -1,3 +1,5 @@
+![ThunderID Vue playground](https://raw.githubusercontent.com/thunder-id/javascript-sdks/main/.github/assets/banners/playground-vue.png)
+
 # ThunderID Vue Playground
 
 A Vite + Vue 3 app that exercises every capability of `@thunderid/vue` against a local ThunderID server. It links the
