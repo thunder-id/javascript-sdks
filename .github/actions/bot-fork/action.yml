@@ -1,0 +1,52 @@
+# Finds the automation bot's fork of this repository, and creates it the first time. The bot pushes its branches
+# (release pull requests, the sync into next, backports) there and opens its pull requests from it: the
+# organization's rules stop anyone updating or deleting a branch in this repository once it is pushed. The token
+# has to be the bot's own (THUNDERID_AUTOMATION_BOT) and allowed to create a repository in the bot's account.
+
+name: Bot fork
+description: Finds or creates the automation bot's fork of this repository.
+
+inputs:
+  token:
+    description: The automation bot's token.
+    required: true
+
+outputs:
+  fork:
+    description: The fork, as owner/name.
+    value: ${{ steps.fork.outputs.fork }}
+  owner:
+    description: The bot's login.
+    value: ${{ steps.fork.outputs.owner }}
+
+runs:
+  using: composite
+  steps:
+    - name: 🍴 Find or Create the Bot's Fork
+      id: fork
+      shell: bash
+      env:
+        GH_TOKEN: ${{ inputs.token }}
+      run: |
+        set -euo pipefail
+        owner=$(gh api user --jq .login)
+        find_fork() {
+          gh api --paginate "repos/$GITHUB_REPOSITORY/forks?per_page=100" \
+            --jq ".[] | select(.owner.login == \"$owner\") | .full_name" | head -n 1
+        }
+        fork=$(find_fork)
+        if [ -z "$fork" ]; then
+          if ! gh repo fork "$GITHUB_REPOSITORY" --clone=false --default-branch-only; then
+            echo "❌ Could not fork $GITHUB_REPOSITORY into $owner's account. The token has to be allowed to create repositories there."
+            exit 1
+          fi
+          for _ in 1 2 3 4 5 6 7 8 9 10; do
+            fork=$(find_fork)
+            [ -n "$fork" ] && break
+            sleep 3
+          done
+          [ -n "$fork" ] || { echo "❌ $owner's fork of $GITHUB_REPOSITORY did not appear."; exit 1; }
+        fi
+        echo "Pushing to $fork."
+        echo "fork=$fork" >> "$GITHUB_OUTPUT"
+        echo "owner=$owner" >> "$GITHUB_OUTPUT"

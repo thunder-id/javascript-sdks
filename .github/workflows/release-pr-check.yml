@@ -1,6 +1,6 @@
 # Guards the release pull request flow (see release.yml).
 #
-#   versions        Only a release pull request (`release/<base>` from this repository) may change an SDK's
+#   versions        Only a release pull request (`release/<base>` from the automation bot's fork) may change an SDK's
 #                   version or CHANGELOG.md. Anything else would be published on merge without a release
 #                   pull request. Merges between released branches carry versions that were already released,
 #                   so they may too: `sync/main-to-next` into next (sync-next.yml), and next into main for a
@@ -49,16 +49,21 @@ jobs:
           HEAD_REF: ${{ github.event.pull_request.head.ref }}
           BASE_REF: ${{ github.event.pull_request.base.ref }}
           SAME_REPO: ${{ github.event.pull_request.head.repo.full_name == github.repository }}
+          # Release and sync pull requests come from the automation bot's fork, which only the bot can push to.
+          HEAD_OWNER: ${{ github.event.pull_request.head.repo.owner.login }}
         run: |
           set -euo pipefail
-          if [ "$SAME_REPO" = "true" ] && [ "$HEAD_REF" = "release/$BASE_REF" ]; then
+          from_bot=false
+          if [ "$SAME_REPO" = "true" ] || [ "$HEAD_OWNER" = "thunder-automation-bot" ]; then from_bot=true; fi
+          if [ "$from_bot" = "true" ] && [ "$HEAD_REF" = "release/$BASE_REF" ]; then
             echo "Release pull request: versions may change."
             exit 0
           fi
           # A merge between released branches may carry versions, but only ones already released (tagged), so the
           # branch it lands on never publishes another branch's unreleased version.
           carrying=false
-          if [ "$SAME_REPO" = "true" ] && { [ "$HEAD_REF:$BASE_REF" = "sync/main-to-next:next" ] || [ "$HEAD_REF:$BASE_REF" = "next:main" ]; }; then
+          if { [ "$from_bot" = "true" ] && [ "$HEAD_REF:$BASE_REF" = "sync/main-to-next:next" ]; } \
+            || { [ "$SAME_REPO" = "true" ] && [ "$HEAD_REF:$BASE_REF" = "next:main" ]; }; then
             carrying=true
           fi
 
@@ -104,7 +109,8 @@ jobs:
           script: |
             const pr = context.payload.pull_request;
             const sameRepo = pr.head.repo?.full_name === `${context.repo.owner}/${context.repo.repo}`;
-            const carriesVersions = sameRepo && [`release/${pr.base.ref}`, 'next'].includes(pr.head.ref);
+            const fromBot = sameRepo || pr.head.repo?.owner?.login === 'thunder-automation-bot';
+            const carriesVersions = (fromBot && pr.head.ref === `release/${pr.base.ref}`) || (sameRepo && pr.head.ref === 'next');
             if (!carriesVersions) {
               core.info('Not a release pull request.');
               return;

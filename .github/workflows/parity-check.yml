@@ -1,5 +1,12 @@
+# Copyright 2026 The ThunderID Authors
+# SPDX-License-Identifier: Apache-2.0
+
 # This workflow holds a pull request until its cross-SDK parity decision is recorded.
-# The check itself lives in thunder-id/thunderid; this file owns only the triggers.
+# The check is .github/scripts/parity.cjs, shared by every ThunderID SDK repository.
+#
+# It runs on `pull_request`, never `pull_request_target`: it only reads the pull request, so a
+# fork's read only token is enough. The checklist comment comes from 🔀 Parity Checklist, which
+# runs after it.
 #
 # Uses:
 #   OS: ubuntu-latest
@@ -7,24 +14,49 @@
 name: 🔀 Parity Check
 
 on:
-  pull_request_target:
+  pull_request:
     types: [opened, reopened, synchronize, ready_for_review, edited, labeled, unlabeled]
-  # So a reply carrying the port links refreshes the checklist without waiting for a push.
-  issue_comment:
-    types: [created, edited]
   merge_group:
 
-# Grouped per event as well as per pull request: a reply refreshing the checklist must not
-# cancel the run that is gating the pull request.
 concurrency:
-  group: ${{ github.workflow }}-${{ github.event.pull_request.number || github.event.issue.number || github.ref }}-${{ github.event_name }}
+  group: ${{ github.workflow }}-${{ github.event.pull_request.number || github.ref }}
   cancel-in-progress: true
+
+permissions:
+  contents: read
 
 jobs:
   parity:
-    name: 🔀 Cross-SDK Parity
+    name: 🏷️ Parity Decision
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
     permissions:
       contents: read
-      pull-requests: write
-    # Pin to a tag once one is cut, so shared workflow changes land here deliberately.
-    uses: thunder-id/thunderid/.github/workflows/sdk-parity-check.yml@main
+      pull-requests: read
+    steps:
+      - name: ⏭️ Skip for the merge queue
+        if: github.event_name == 'merge_group'
+        run: echo "The parity decision was already enforced on the pull request; nothing to do here."
+
+      - name: 📥 Checkout
+        if: github.event_name != 'merge_group'
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          # The base branch's script, not the one this pull request proposes: a pull request cannot change the check
+          # that judges it. A change to the script is checked by the script already merged.
+          ref: ${{ github.event.pull_request.base.sha }}
+          sparse-checkout: .github/scripts
+          persist-credentials: false
+
+      - name: 🏷️ Check the parity label
+        if: github.event_name != 'merge_group'
+        uses: actions/github-script@3a2844b7e9c422d3c10d287c895573f7108da1b3 # v9.0.0
+        with:
+          script: |
+            const script = `${process.env.GITHUB_WORKSPACE}/.github/scripts/parity.cjs`;
+            // The pull request that adds the check has none on its base branch to run.
+            if (!require('fs').existsSync(script)) {
+              core.notice('The base branch has no parity check yet. It runs once .github/scripts/parity.cjs is merged.');
+              return;
+            }
+            await require(script)({github, context, core});

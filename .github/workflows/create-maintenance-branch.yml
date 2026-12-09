@@ -35,14 +35,16 @@ permissions:
   contents: read
 
 env:
-  RELEASE_GIT_USER_NAME: "thunderid[bot]"
-  RELEASE_GIT_USER_EMAIL: "thunderid[bot]@users.noreply.thunderid.dev"
+  # The automation bot (THUNDERID_AUTOMATION_BOT), as its GitHub no-reply address, so its commits pass the DCO check.
+  RELEASE_GIT_USER_NAME: "thunder-automation-bot"
+  RELEASE_GIT_USER_EMAIL: "272109929+thunder-automation-bot@users.noreply.github.com"
   TOOLING: >-
     .github/workflows/release.yml
     .github/workflows/release-pr-check.yml
     .github/workflows/create-maintenance-branch.yml
     .github/workflows/backport.yml
     .github/actions/run-e2e-suite
+    .github/actions/bot-fork
     scripts/release-plan.js
     scripts/release-pr.js
     scripts/release-notes.js

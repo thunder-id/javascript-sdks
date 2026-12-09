@@ -6,7 +6,7 @@
 #                  only happens once a release pull request is merged (see release-pr-check.yml). It builds,
 #                  publishes to npm, tags, and creates a GitHub release with the SDK's CHANGELOG entry.
 #   2. release-pr  Works out the next release from the pull requests merged since each SDK's last tag, and opens
-#                  or updates the `release/<branch>` pull request with the new versions and CHANGELOG entries.
+#                  or updates the release pull request, from `release/<branch>` in the automation bot's fork, with the new versions and CHANGELOG entries.
 #                  Each pull request's label sets the bump (scripts/release-plan.js): `breaking change` is a
 #                  major, `Type/New Feature` a minor, `Type/Bug` and `Type/Improvement` a patch, and
 #                  `skip-changelog` releases nothing. SDKs that depend on a released SDK get at least a patch.
@@ -36,16 +36,20 @@ on:
       - '*/[0-9]+.[0-9]+.x'
   workflow_dispatch:
 
+# Runs for a branch go one at a time. `queue: max` keeps every waiting run: the default keeps only the newest, and a
+# run for an older push that joins last would replace the run for a merged release pull request.
 concurrency:
   group: release-${{ github.ref_name }}
   cancel-in-progress: false
+  queue: max
 
 permissions:
   contents: read
 
 env:
-  RELEASE_GIT_USER_NAME: "thunderid[bot]"
-  RELEASE_GIT_USER_EMAIL: "thunderid[bot]@users.noreply.thunderid.dev"
+  # The automation bot (THUNDERID_AUTOMATION_BOT), as its GitHub no-reply address, so its commits pass the DCO check.
+  RELEASE_GIT_USER_NAME: "thunder-automation-bot"
+  RELEASE_GIT_USER_EMAIL: "272109929+thunder-automation-bot@users.noreply.github.com"
   NODE_VERSION: "lts/*"
 
 jobs:
@@ -95,6 +99,7 @@ jobs:
     concurrency:
       group: release-publish
       cancel-in-progress: false
+      queue: max
     permissions:
       contents: write
       # IMPORTANT: DO NOT REMOVE. `id-token` is required for OIDC publishing.
@@ -254,7 +259,15 @@ jobs:
       - name: 📦 Install Dependencies
         run: pnpm install --frozen-lockfile
 
+      - name: 🍴 Find the Bot's Fork
+        id: fork
+        uses: ./.github/actions/bot-fork
+        with:
+          token: ${{ secrets.THUNDERID_AUTOMATION_BOT }}
+
+      # From `release/<branch>` in the bot's fork, force-pushed on every run, so the same pull request is updated.
       - name: 📝 Open or Update the Release Pull Request
         env:
           GH_TOKEN: ${{ secrets.THUNDERID_AUTOMATION_BOT }}
+          RELEASE_FORK: ${{ steps.fork.outputs.fork }}
         run: node scripts/release-pr.js
