@@ -1,3 +1,12 @@
+## 1.30.1
+
+Released because it depends on @thunderid/browser, @thunderid/react, which this release also updates.
+
+No changes to this SDK since sdk/react-router/v1.30.0.
+
+**Full Changelog**:
+https://github.com/thunder-id/javascript-sdks/compare/sdk/react-router/v1.30.0...react-router/v1.30.1
+
 ## 1.30.0
 
 No changes to this SDK since sdk/react-router/v1.29.0.

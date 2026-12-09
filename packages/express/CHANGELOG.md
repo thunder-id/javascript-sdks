@@ -1,3 +1,11 @@
+## 1.28.1
+
+Released because it depends on @thunderid/node, which this release also updates.
+
+No changes to this SDK since sdk/express/v1.28.0.
+
+**Full Changelog**: https://github.com/thunder-id/javascript-sdks/compare/sdk/express/v1.28.0...express/v1.28.1
+
 ## 1.28.0
 
 No changes to this SDK since sdk/express/v1.27.0.
