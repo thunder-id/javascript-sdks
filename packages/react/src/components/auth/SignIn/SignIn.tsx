@@ -20,6 +20,7 @@ import {
   getFlowMeta,
   isFlowExpiredError,
   replaceLocation,
+  resolveFieldErrorMessage,
   resolveResourceEndpoint,
 } from '@thunderid/browser';
 import {FC, ReactElement, useCallback, useState, useEffect, useMemo, useRef, ReactNode} from 'react';
@@ -1235,7 +1236,7 @@ const SignIn: FC<SignInProps> = ({
     if (serverFieldErrors) {
       for (const fe of serverFieldErrors) {
         if (!(fe.identifier in renderPropFieldErrors)) {
-          renderPropFieldErrors[fe.identifier] = fe.message;
+          renderPropFieldErrors[fe.identifier] = resolveFieldErrorMessage(fe.message, {meta, t});
         }
       }
     }

@@ -26,6 +26,7 @@ import useStepExpiry from '../../../hooks/auth/useStepExpiry';
 import useTranslation from '../../../hooks/useTranslation';
 import {cx} from '../../../styles/emotion';
 import {normalizeFlowResponse, extractErrorMessage} from '../../../utils/flowTransformer';
+import resolveFieldErrorMessages from '../../../utils/resolveFieldErrorMessages';
 import AlertPrimitive from '../../primitives/Alert/Alert';
 // eslint-disable-next-line import/no-named-as-default
 import CardPrimitive, {CardProps} from '../../primitives/Card/Card';
@@ -738,7 +739,7 @@ const BaseInviteUser: FC<BaseInviteUserProps> = ({
     components,
     error: apiError,
     executionId: currentFlow?.executionId,
-    fieldErrors: formErrors,
+    fieldErrors: resolveFieldErrorMessages(formErrors, {meta, t}),
     handleInputBlur,
     handleInputChange,
     handleSubmit,
