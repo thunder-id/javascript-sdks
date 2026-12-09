@@ -1,3 +1,9 @@
+## 1.32.1
+
+No changes to this SDK since sdk/vue/v1.32.0.
+
+**Full Changelog**: https://github.com/thunder-id/javascript-sdks/compare/sdk/vue/v1.32.0...vue/v1.32.1
+
 ## 1.32.0
 
 ### 🚀 Features

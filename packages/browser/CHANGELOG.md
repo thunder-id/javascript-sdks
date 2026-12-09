@@ -1,3 +1,11 @@
+## 1.33.1
+
+Released because it depends on @thunderid/javascript, which this release also updates.
+
+No changes to this SDK since sdk/browser/v1.33.0.
+
+**Full Changelog**: https://github.com/thunder-id/javascript-sdks/compare/sdk/browser/v1.33.0...browser/v1.33.1
+
 ## 1.33.0
 
 ### 🚀 Features
