@@ -6,12 +6,19 @@ import {ReactElement} from 'react';
 import {beforeEach, describe, expect, it, Mock, vi} from 'vitest';
 
 const BaseActiveSessions: () => null = () => null;
+// The in-flight state setter from the component's last render.
+let setRevokingSessionId: Mock = vi.fn();
 
 vi.mock('react', async (importOriginal: () => Promise<Record<string, unknown>>) => ({
   ...(await importOriginal()),
   // Lets the component run outside a renderer.
   useMemo: <T>(factory: () => T): T => factory(),
-  useState: <T>(initial: T): [T, Mock] => [initial, vi.fn()],
+  useRef: <T>(initial: T): {current: T} => ({current: initial}),
+  useState: <T>(initial: T): [T, Mock] => {
+    setRevokingSessionId = vi.fn();
+
+    return [initial, setRevokingSessionId];
+  },
 }));
 
 interface Resource {
@@ -45,6 +52,12 @@ vi.mock('../../../../contexts/ThunderID/useThunderID', () => ({default: () => ({
 
 const succeed = (): Promise<{data: {sessions: []}; success: true}> =>
   Promise.resolve({data: {sessions: []}, success: true});
+
+// Lets the queued revokes run.
+const settle = (): Promise<void> =>
+  new Promise((resolve: () => void) => {
+    setTimeout(resolve, 0);
+  });
 
 const actions: Record<string, Mock> = {
   getMeSessionsAction: vi.fn(succeed),
@@ -99,6 +112,7 @@ describe('ActiveSessions (Next.js)', () => {
 
     element.props['onRevoke']('s-2');
     element.props['onRevokeOthers']();
+    await settle();
     expect(mutate.mock.calls).toEqual([['s-2'], [null]]);
 
     await mutations[0].run('s-2');
@@ -108,6 +122,39 @@ describe('ActiveSessions (Next.js)', () => {
     await mutations[0].run(null);
     expect(actions['revokeOtherMeSessionsAction']).toHaveBeenCalledWith();
     expect(mutations[0].invalidates()).toEqual([[SessionQueryKeys.ME_SESSIONS]]);
+  });
+
+  it('queues a revoke started while another is in flight, and skips a repeat', async () => {
+    const waiting: (() => void)[] = [];
+    // Holds each revoke until released, oldest first.
+    mutate.mockImplementation(
+      () =>
+        new Promise<void>((resolve: () => void) => {
+          waiting.push(resolve);
+        }),
+    );
+    const release = async (): Promise<void> => {
+      waiting.shift()?.();
+      await settle();
+    };
+    const element = ActiveSessions({}) as ReactElement<Props>;
+
+    element.props['onRevoke']('s-2');
+    element.props['onRevoke']('s-3');
+    element.props['onRevoke']('s-2');
+    expect(mutate.mock.calls).toEqual([['s-2']]);
+    expect(setRevokingSessionId.mock.calls).toEqual([['s-2']]);
+
+    await release();
+    expect(mutate.mock.calls).toEqual([['s-2'], ['s-3']]);
+    expect(setRevokingSessionId.mock.calls).toEqual([['s-2'], ['s-3']]);
+
+    await release();
+    expect(mutate.mock.calls).toEqual([['s-2'], ['s-3']]);
+    expect(setRevokingSessionId.mock.calls).toEqual([['s-2'], ['s-3'], [undefined]]);
+
+    element.props['onRevokeOthers']();
+    expect(mutate.mock.calls).toEqual([['s-2'], ['s-3'], [null]]);
   });
 
   it('passes on a refusal from the server action', async () => {

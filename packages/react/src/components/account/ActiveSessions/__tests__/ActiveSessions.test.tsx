@@ -1,13 +1,14 @@
 // Copyright 2026 The ThunderID Authors
 // SPDX-License-Identifier: Apache-2.0
 
-import {cleanup, fireEvent, render, screen, waitFor} from '@testing-library/react';
-import {ApiFetcher, ManagedSessionListResponse} from '@thunderid/browser';
+import {act, cleanup, fireEvent, render, screen, waitFor} from '@testing-library/react';
+import {ApiFetcher, ManagedSession, ManagedSessionListResponse} from '@thunderid/browser';
 import {afterEach, describe, expect, it, vi, type Mock} from 'vitest';
 import I18nProvider from '../../../../contexts/I18n/I18nProvider';
 import ThemeProvider from '../../../../contexts/Theme/ThemeProvider';
 import ThunderIDContext, {ThunderIDContextProps} from '../../../../contexts/ThunderID/ThunderIDContext';
-import ActiveSessions from '../ActiveSessions';
+import ActiveSessions, {ActiveSessionsProps} from '../ActiveSessions';
+import {BaseActiveSessionsRenderProps} from '../BaseActiveSessions';
 
 type FetcherMock = Mock<ApiFetcher>;
 
@@ -71,7 +72,11 @@ const createFetcher = (list: ManagedSessionListResponse | null = page, revokeSta
     return Promise.resolve(list ? response(list) : response({code: 'SSM-5000'}, 500));
   });
 
-const renderActiveSessions = (fetcher: ApiFetcher, endpoints?: ThunderIDContextProps['endpoints']): void => {
+const renderActiveSessions = (
+  fetcher: ApiFetcher,
+  endpoints?: ThunderIDContextProps['endpoints'],
+  children?: ActiveSessionsProps['children'],
+): void => {
   sdkFetcher = fetcher;
   const value = {baseUrl, endpoints, instanceId: 0} as unknown as ThunderIDContextProps;
 
@@ -79,7 +84,7 @@ const renderActiveSessions = (fetcher: ApiFetcher, endpoints?: ThunderIDContextP
     <ThunderIDContext.Provider value={value}>
       <I18nProvider>
         <ThemeProvider>
-          <ActiveSessions />
+          <ActiveSessions>{children}</ActiveSessions>
         </ThemeProvider>
       </I18nProvider>
     </ThunderIDContext.Provider>,
@@ -219,6 +224,71 @@ describe('ActiveSessions', () => {
     confirmRevoke();
 
     await waitFor(() => expect(requests(fetcher)).toContain(`DELETE ${baseUrl}/users/me/sessions?excludeCurrent=true`));
+  });
+
+  it('queues a revoke a custom render starts while another is in flight, and skips a repeat', async () => {
+    const answer: FetcherMock = createFetcher({
+      ...page,
+      sessions: [...page.sessions, {...page.sessions[1], id: 'sess-third'}],
+    });
+    const waiting: (() => void)[] = [];
+    // Holds each revoke until released, oldest first, and answers the list at once.
+    const fetcher: FetcherMock = vi.fn<ApiFetcher>().mockImplementation((url: string, init: RequestInit) =>
+      init.method === 'DELETE'
+        ? new Promise<Response>((resolve: (value: Response) => void) => {
+            waiting.push((): void => resolve(response(undefined, 204)));
+          })
+        : answer(url, init),
+    );
+    renderActiveSessions(
+      fetcher,
+      undefined,
+      ({onRevoke, onRevokeOthers, revokingOthers, revokingSessionId, sessions}: BaseActiveSessionsRenderProps) => (
+        <>
+          <p>{revokingOthers ? 'Revoking others' : `Revoking ${revokingSessionId ?? 'nothing'}`}</p>
+          {sessions.map(({id}: ManagedSession) => (
+            <button key={id} type="button" onClick={(): void => onRevoke?.(id)}>
+              {`Revoke ${id}`}
+            </button>
+          ))}
+          <button type="button" onClick={(): void => onRevokeOthers?.()}>
+            Revoke all others
+          </button>
+        </>
+      ),
+    );
+    const click = (name: string): void => {
+      fireEvent.click(screen.getByRole('button', {name}));
+    };
+    const release = (): void => {
+      waiting.shift()?.();
+    };
+    const deletes = (): string[] => requests(fetcher).filter((request: string) => request.startsWith('DELETE'));
+
+    await screen.findByRole('button', {name: 'Revoke sess-third'});
+    // The second and third clicks land before a render shows the first revoke.
+    act(() => {
+      click('Revoke sess-other');
+      click('Revoke sess-third');
+      click('Revoke sess-other');
+    });
+
+    expect(deletes()).toEqual([`DELETE ${baseUrl}/users/me/sessions/sess-other`]);
+    expect(screen.getByText('Revoking sess-other')).toBeTruthy();
+
+    release();
+    expect(await screen.findByText('Revoking sess-third')).toBeTruthy();
+    expect(deletes()).toEqual([
+      `DELETE ${baseUrl}/users/me/sessions/sess-other`,
+      `DELETE ${baseUrl}/users/me/sessions/sess-third`,
+    ]);
+
+    release();
+    expect(await screen.findByText('Revoking nothing')).toBeTruthy();
+    expect(deletes()).toHaveLength(2);
+    click('Revoke all others');
+
+    await waitFor(() => expect(deletes()).toContain(`DELETE ${baseUrl}/users/me/sessions?excludeCurrent=true`));
   });
 
   it('hides revoking other sessions when no session is the current one', async () => {
