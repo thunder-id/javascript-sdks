@@ -6,8 +6,10 @@
 
 // Opens or updates the release pull request for a branch. Used by .github/workflows/release.yml after every push.
 // It takes the plan from release-plan.js, sets the new versions, writes the CHANGELOG entries with
-// release-notes.js, commits them as thunderid[bot] (signed off) on `release/<branch>`, force-pushes it, and creates
-// or edits the pull request. The body shows each SDK's current and next version, why it is released, and its
+// release-notes.js, commits them as the automation bot (signed off) on `release/<branch>`, force-pushes it to the
+// bot's fork (RELEASE_FORK, found or created by .github/actions/bot-fork), and creates or edits the pull request from
+// there. The organization's rules stop anyone updating or deleting a branch in this repository once it is pushed.
+// Without RELEASE_FORK (a local run) the branch is pushed to origin. The body shows each SDK's current and next version, why it is released, and its
 // notes. A major release is marked `⚠️ major` in the title for reviewers; release-pr-check.yml requires two
 // approvals for it from the versions, not the title. With nothing to release it closes the open release pull
 // request.
@@ -28,8 +30,13 @@ const branch = process.env.RELEASE_BRANCH ?? process.env.GITHUB_REF_NAME;
 const repo = process.env.GITHUB_REPOSITORY ?? 'thunder-id/javascript-sdks';
 const releaseBranch = `release/${branch}`;
 const workDir = process.env.RUNNER_TEMP ?? join(root, 'node_modules', '.release');
-const botName = process.env.RELEASE_GIT_USER_NAME ?? 'thunderid[bot]';
-const botEmail = process.env.RELEASE_GIT_USER_EMAIL ?? 'thunderid[bot]@users.noreply.thunderid.dev';
+const BOT_LOGIN = 'thunder-automation-bot';
+// The bot's GitHub no-reply address, so its commits pass the DCO check.
+const botName = process.env.RELEASE_GIT_USER_NAME ?? BOT_LOGIN;
+const botEmail = process.env.RELEASE_GIT_USER_EMAIL ?? `272109929+${BOT_LOGIN}@users.noreply.github.com`;
+const fork = process.env.RELEASE_FORK ?? null;
+const headOwner = fork ? fork.split('/')[0] : repo.split('/')[0];
+const pushTo = fork ? `https://github.com/${fork}.git` : 'origin';
 
 if (!branch) {
   console.error('❌ Set RELEASE_BRANCH or GITHUB_REF_NAME to the branch being released.');
@@ -54,9 +61,9 @@ function openReleasePr() {
     '--state',
     'open',
     '--json',
-    'number',
+    'number,headRepositoryOwner',
   );
-  return JSON.parse(out)[0]?.number ?? null;
+  return JSON.parse(out).find((pr) => pr.headRepositoryOwner?.login === headOwner)?.number ?? null;
 }
 
 function setVersion(dir, version) {
@@ -69,7 +76,7 @@ function setVersion(dir, version) {
 
 const titleFor = (plan) => {
   const majors = plan.filter((entry) => entry.bump === 'major').length;
-  return `Release${branch === 'main' ? '' : ` (${branch})`}${majors > 0 ? ' ⚠️ major' : ''}`;
+  return `[Release] [GitHub Action] [${branch}] Release ThunderID JavaScript SDKs${majors > 0 ? ' ⚠️ major' : ''}`;
 };
 
 function body(plan, notesDir) {
@@ -109,7 +116,8 @@ function closeStale() {
   if (number === null) return console.log('Nothing to release, and no release pull request is open.');
   console.log(`Nothing to release. Closing #${number}.`);
   if (dryRun) return;
-  gh('pr', 'close', String(number), '--repo', repo, '--delete-branch', '--comment', 'Nothing left to release.');
+  gh('pr', 'close', String(number), '--repo', repo, '--comment', 'Nothing left to release.');
+  if (fork) git('push', pushTo, '--delete', releaseBranch);
 }
 
 const plan = planRelease({branch, repo});
@@ -157,7 +165,7 @@ if (dryRun) {
   process.exit(0);
 }
 
-git('push', '--force', 'origin', `HEAD:refs/heads/${releaseBranch}`);
+git('push', '--force', pushTo, `HEAD:refs/heads/${releaseBranch}`);
 const number = openReleasePr();
 const bodyFile = join(workDir, 'release-pr.md');
 if (number === null) {
@@ -169,7 +177,7 @@ if (number === null) {
     '--base',
     branch,
     '--head',
-    releaseBranch,
+    `${headOwner}:${releaseBranch}`,
     '--title',
     title,
     '--body-file',

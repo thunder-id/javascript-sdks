@@ -1,10 +1,15 @@
 # Backports a merged pull request to a maintenance branch.
 #
 # Add a `backport <branch>` label to a pull request against main, for example `backport 1.x` or
-# `backport react/1.33.x`, before or after it merges. Once it is merged, this cherry-picks it onto a new branch off
+# `backport react/1.33.x`, before it merges. Once it is merged, this cherry-picks it onto a new branch off
 # <branch> and opens a pull request with the same title and type labels, so the fix reaches that branch's release
 # pull request. If the cherry-pick conflicts, the conflict markers are committed and the pull request is opened as
 # a draft, to be resolved by hand. The labels are created with the branch (create-maintenance-branch.yml).
+#
+# It runs on the push that merges the pull request, and finds the pull request from the merge commit. To backport a
+# pull request that is already merged, add the label and run this workflow by hand with the pull request's number.
+# It does not use `pull_request_target`, which GitHub restricts on public repositories by default, and nothing
+# from the pull request's head is run.
 #
 # Uses:
 #   OS: ubuntu-latest
@@ -12,8 +17,17 @@
 name: 🍒 Backport
 
 on:
-  pull_request_target:
-    types: [closed, labeled]
+  push:
+    branches: [main]
+  workflow_dispatch:
+    inputs:
+      pr:
+        description: Number of the merged pull request to backport.
+        required: true
+      target:
+        description: Branch to backport to, such as 1.x. Blank uses every `backport <branch>` label on the pull request.
+        required: false
+        default: ""
 
 permissions:
   contents: read
@@ -21,26 +35,53 @@ permissions:
 jobs:
   targets:
     name: 🎯 Find Backport Targets
-    if: github.event.pull_request.merged == true
     runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      pull-requests: read
     outputs:
       targets: ${{ steps.targets.outputs.targets }}
+      pr: ${{ steps.targets.outputs.pr }}
     steps:
-      - name: 🎯 Read the backport labels
+      - name: 🎯 Find the pull request and its backport labels
         id: targets
         env:
-          EVENT: ${{ github.event.action }}
-          LABEL: ${{ github.event.label.name }}
-          LABELS: ${{ toJSON(github.event.pull_request.labels.*.name) }}
+          GH_TOKEN: ${{ github.token }}
+          EVENT: ${{ github.event_name }}
+          SHA: ${{ github.sha }}
+          INPUT_PR: ${{ inputs.pr }}
+          INPUT_TARGET: ${{ inputs.target }}
         run: |
-          if [ "$EVENT" = "labeled" ]; then
-            labels=$(jq -cn --arg l "$LABEL" '[$l]')
+          set -euo pipefail
+          if [ "$EVENT" = "workflow_dispatch" ]; then
+            if [[ ! "$INPUT_PR" =~ ^[0-9]+$ ]]; then
+              echo "::error::\"$INPUT_PR\" is not a pull request number."
+              exit 1
+            fi
+            pr=$(gh api "repos/$GITHUB_REPOSITORY/pulls/$INPUT_PR")
+            if [ "$(jq -r .merged <<< "$pr")" != true ]; then
+              echo "::error::#$INPUT_PR is not merged."
+              exit 1
+            fi
           else
-            labels="$LABELS"
+            # The pull request this push merged: its merge commit is the pushed commit.
+            number=$(gh api "repos/$GITHUB_REPOSITORY/commits/$SHA/pulls" \
+              --jq "[.[] | select(.merged_at != null and .merge_commit_sha == \"$SHA\")][0].number // empty")
+            if [ -z "$number" ]; then
+              echo "No merged pull request for $SHA."
+              echo "targets=[]" >> "$GITHUB_OUTPUT"
+              exit 0
+            fi
+            pr=$(gh api "repos/$GITHUB_REPOSITORY/pulls/$number")
           fi
-          targets=$(jq -c '[.[] | select(startswith("backport ")) | ltrimstr("backport ")]' <<< "$labels")
+          if [ -n "$INPUT_TARGET" ]; then
+            targets=$(jq -cn --arg t "$INPUT_TARGET" '[$t]')
+          else
+            targets=$(jq -c '[.labels[].name | select(startswith("backport ")) | ltrimstr("backport ")]' <<< "$pr")
+          fi
           echo "targets=$targets" >> "$GITHUB_OUTPUT"
-          echo "Backport targets: $targets"
+          echo "pr=$(jq -c '{number, title, merge_commit_sha, commits, labels: [.labels[].name]}' <<< "$pr")" >> "$GITHUB_OUTPUT"
+          echo "Backport targets for #$(jq -r .number <<< "$pr"): $targets"
 
   backport:
     name: 🍒 Backport to ${{ matrix.target }}
@@ -56,13 +97,14 @@ jobs:
         target: ${{ fromJSON(needs.targets.outputs.targets) }}
     env:
       TARGET: ${{ matrix.target }}
-      PR_NUMBER: ${{ github.event.pull_request.number }}
-      PR_TITLE: ${{ github.event.pull_request.title }}
-      MERGE_SHA: ${{ github.event.pull_request.merge_commit_sha }}
-      LABELS: ${{ toJSON(github.event.pull_request.labels.*.name) }}
+      PR_NUMBER: ${{ fromJSON(needs.targets.outputs.pr).number }}
+      PR_TITLE: ${{ fromJSON(needs.targets.outputs.pr).title }}
+      MERGE_SHA: ${{ fromJSON(needs.targets.outputs.pr).merge_commit_sha }}
+      LABELS: ${{ toJSON(fromJSON(needs.targets.outputs.pr).labels) }}
       GH_TOKEN: ${{ secrets.THUNDERID_AUTOMATION_BOT }}
-      RELEASE_GIT_USER_NAME: "thunderid[bot]"
-      RELEASE_GIT_USER_EMAIL: "thunderid[bot]@users.noreply.thunderid.dev"
+      # The automation bot, as its GitHub no-reply address, so its commits pass the DCO check.
+      RELEASE_GIT_USER_NAME: "thunder-automation-bot"
+      RELEASE_GIT_USER_EMAIL: "272109929+thunder-automation-bot@users.noreply.github.com"
     steps:
       # Checks out only the base repository's own branches; nothing from the pull request's head is run.
       - name: 📥 Checkout Code
@@ -71,16 +113,30 @@ jobs:
           token: ${{ secrets.THUNDERID_AUTOMATION_BOT }}
           fetch-depth: 0
 
+      # The backport branch goes to the bot's fork: branches in this repository cannot be updated once pushed.
+      - name: 🍴 Find the Bot's Fork
+        id: fork
+        uses: ./.github/actions/bot-fork
+        with:
+          token: ${{ secrets.THUNDERID_AUTOMATION_BOT }}
+
       - name: 🍒 Cherry-pick and open the pull request
+        env:
+          FORK: ${{ steps.fork.outputs.fork }}
+          OWNER: ${{ steps.fork.outputs.owner }}
         run: |
           set -euo pipefail
+          fork_url="https://github.com/$FORK.git"
           if ! git ls-remote --exit-code --heads origin "refs/heads/$TARGET" > /dev/null; then
-            gh pr comment "$PR_NUMBER" --body "🍒 Could not backport to \`$TARGET\`: the branch does not exist. Create it with the 🌿 Create Maintenance Branch workflow, then remove and re-add the label."
+            gh pr comment "$PR_NUMBER" --body "🍒 Could not backport to \`$TARGET\`: the branch does not exist. Create it with the 🌿 Create Maintenance Branch workflow, then run the 🍒 Backport workflow by hand with #$PR_NUMBER."
             exit 1
           fi
 
           branch="backport/$PR_NUMBER-to-${TARGET//\//-}"
-          existing=$(gh pr list --head "$branch" --base "$TARGET" --state all --json url --jq '.[0].url // empty')
+          # An open or merged backport, from the bot's fork or from this repository (where backports were opened
+          # before the bot had a fork). A backport closed without merging is opened again.
+          existing=$(gh pr list --head "$branch" --base "$TARGET" --state all --json url,state,headRepositoryOwner \
+            --jq "[.[] | select(.headRepositoryOwner.login == \"$OWNER\" or .headRepositoryOwner.login == \"${GITHUB_REPOSITORY%%/*}\") | select(.state != \"CLOSED\")][0].url // empty")
           if [ -n "$existing" ]; then
             echo "⏭️ The backport already exists: $existing"
             exit 0
@@ -89,10 +145,11 @@ jobs:
           git config user.name "$RELEASE_GIT_USER_NAME"
           git config user.email "$RELEASE_GIT_USER_EMAIL"
           conflicted=false
-          if git ls-remote --exit-code --heads origin "refs/heads/$branch" > /dev/null; then
+          if git ls-remote --exit-code --heads "$fork_url" "refs/heads/$branch" > /dev/null; then
             # A run pushed the branch but failed to open the pull request: open it from what was pushed.
             echo "♻️ $branch exists without a pull request."
-            git checkout -q -B "$branch" "origin/$branch"
+            git fetch -q "$fork_url" "$branch"
+            git checkout -q -B "$branch" FETCH_HEAD
             if git grep -qE '^(<<<<<<<|>>>>>>>) ' HEAD -- .; then conflicted=true; fi
           else
             git checkout -q -B "$branch" "origin/$TARGET"
@@ -115,8 +172,14 @@ jobs:
                 git -c core.editor=true cherry-pick --continue || git commit --no-edit --allow-empty
               fi
             done
-            git push origin "HEAD:refs/heads/$branch"
           fi
+
+          # Every commit is already on the target branch, so there is nothing to backport.
+          if [ "$(git rev-list --count "origin/$TARGET..HEAD")" -eq 0 ]; then
+            gh pr comment "$PR_NUMBER" --body "🍒 Nothing to backport to \`$TARGET\`: #$PR_NUMBER is already on it."
+            exit 0
+          fi
+          git push "$fork_url" "HEAD:refs/heads/$branch"
 
           body_file="$RUNNER_TEMP/body.md"
           {
@@ -128,7 +191,7 @@ jobs:
             fi
           } > "$body_file"
 
-          args=(--base "$TARGET" --head "$branch" --title "$PR_TITLE ($TARGET)" --body-file "$body_file")
+          args=(--base "$TARGET" --head "$OWNER:$branch" --title "$PR_TITLE ($TARGET)" --body-file "$body_file")
           [ "$conflicted" = true ] && args+=(--draft)
           while read -r label; do
             [ -n "$label" ] && args+=(--label "$label")

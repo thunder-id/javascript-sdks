@@ -1,0 +1,91 @@
+# Copyright 2026 The ThunderID Authors
+# SPDX-License-Identifier: Apache-2.0
+
+# This workflow keeps the cross-SDK parity checklist comment up to date: after every 🔀 Parity
+# Check run, and when a reply on the pull request carries port links. It also records
+# parity/prs-not-needed on the automation's pull requests.
+#
+# 🔀 Parity Check runs on `pull_request`, where a fork's token cannot comment, so the writing
+# happens here. `workflow_run` and `issue_comment` both run this file from the default branch,
+# with a token that can write. Nothing from the pull request is checked out or run, only
+# .github/scripts from the default branch. Keep it that way.
+#
+# Uses:
+#   OS: ubuntu-latest
+
+name: 🔀 Parity Checklist
+
+on:
+  workflow_run:
+    workflows: ["🔀 Parity Check"]
+    types: [completed]
+  issue_comment:
+    # `deleted` too: a reply that carried a port link and is gone must untick its box.
+    types: [created, edited, deleted]
+
+permissions:
+  contents: read
+
+jobs:
+  pulls:
+    name: 🔎 Find the Pull Requests
+    # Comments on plain issues are out of scope; only pull request threads carry a parity decision.
+    if: >-
+      (github.event_name == 'workflow_run' && github.event.workflow_run.event == 'pull_request')
+      || (github.event_name == 'issue_comment' && github.event.issue.pull_request)
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    permissions:
+      contents: read
+      pull-requests: read
+    outputs:
+      numbers: ${{ steps.find.outputs.numbers }}
+    steps:
+      - name: 📥 Checkout
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          ref: ${{ github.event.repository.default_branch }}
+          sparse-checkout: .github/scripts
+          persist-credentials: false
+
+      - name: 🔎 Find the pull requests to refresh
+        id: find
+        uses: actions/github-script@3a2844b7e9c422d3c10d287c895573f7108da1b3 # v9.0.0
+        with:
+          script: |
+            const {checkedPullRequests} = require(`${process.env.GITHUB_WORKSPACE}/.github/scripts/parity.cjs`);
+            core.setOutput('numbers', JSON.stringify(await checkedPullRequests({github, context, core})));
+
+  checklist:
+    name: ☑️ Parity Checklist (#${{ matrix.number }})
+    needs: pulls
+    if: needs.pulls.outputs.numbers != '[]'
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    strategy:
+      fail-fast: false
+      matrix:
+        number: ${{ fromJSON(needs.pulls.outputs.numbers) }}
+    # One refresh at a time per pull request, whichever event started it, so two runs never both post the checklist.
+    concurrency:
+      group: parity-checklist-${{ matrix.number }}
+      cancel-in-progress: false
+    permissions:
+      contents: read
+      pull-requests: write
+    steps:
+      - name: 📥 Checkout
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          ref: ${{ github.event.repository.default_branch }}
+          sparse-checkout: .github/scripts
+          persist-credentials: false
+
+      - name: ☑️ Refresh the port checklist
+        uses: actions/github-script@3a2844b7e9c422d3c10d287c895573f7108da1b3 # v9.0.0
+        env:
+          PULL_NUMBER: ${{ matrix.number }}
+        with:
+          script: |
+            const parity = require(`${process.env.GITHUB_WORKSPACE}/.github/scripts/parity.cjs`);
+            await parity({github, context, core, inputs: {pullNumber: process.env.PULL_NUMBER}});

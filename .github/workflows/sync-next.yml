@@ -2,7 +2,8 @@
 # prereleases (see release.yml), so every fix and feature merged to main has to reach it too.
 #
 # After every release run on main (so main's new versions are already tagged), this brings `sync/main-to-next` up to
-# date with next and then with main, and opens or updates a pull request from it to next. Both branches release, so
+# date with next and then with main, and opens or updates a pull request from it to next. The branch is in the
+# automation bot's fork (.github/actions/bot-fork), because branches in this repository cannot be updated. Both branches release, so
 # both change versions and CHANGELOGs; those are resolved here (.gitattributes): each SDK keeps the higher of the two
 # versions, and its CHANGELOG keeps both branches' entries, formatted. A conflicting pnpm-lock.yaml is regenerated.
 # Any other conflict is committed with its markers and the pull request stays a draft, with a warning, until no
@@ -35,8 +36,9 @@ permissions:
 env:
   NEXT_BRANCH: next
   SYNC_BRANCH: sync/main-to-next
-  RELEASE_GIT_USER_NAME: "thunderid[bot]"
-  RELEASE_GIT_USER_EMAIL: "thunderid[bot]@users.noreply.thunderid.dev"
+  # The automation bot (THUNDERID_AUTOMATION_BOT), as its GitHub no-reply address, so its commits pass the DCO check.
+  RELEASE_GIT_USER_NAME: "thunder-automation-bot"
+  RELEASE_GIT_USER_EMAIL: "272109929+thunder-automation-bot@users.noreply.github.com"
   NODE_VERSION: "lts/*"
 
 jobs:
@@ -85,10 +87,21 @@ jobs:
         with:
           node-version: ${{ env.NODE_VERSION }}
 
+      - name: 🍴 Find the Bot's Fork
+        id: fork
+        if: steps.next.outputs.exists == 'true'
+        uses: ./.github/actions/bot-fork
+        with:
+          token: ${{ secrets.THUNDERID_AUTOMATION_BOT }}
+
       - name: 🔀 Merge and open the pull request
         if: steps.next.outputs.exists == 'true'
+        env:
+          FORK: ${{ steps.fork.outputs.fork }}
+          OWNER: ${{ steps.fork.outputs.owner }}
         run: |
           set -euo pipefail
+          fork_url="https://github.com/$FORK.git"
           git fetch -q origin main "$NEXT_BRANCH"
           main=$(git rev-parse origin/main)
           next=$(git rev-parse "origin/$NEXT_BRANCH")
@@ -101,9 +114,14 @@ jobs:
           git config user.email "$RELEASE_GIT_USER_EMAIL"
           git config merge.release-version.driver "node $tools/merge-version.js %O %A %B"
 
-          pr=$(gh pr list --head "$SYNC_BRANCH" --base "$NEXT_BRANCH" --state open --json number --jq '.[0].number // empty')
+          pr=$(gh pr list --head "$SYNC_BRANCH" --base "$NEXT_BRANCH" --state open --json number,headRepositoryOwner \
+            --jq "[.[] | select(.headRepositoryOwner.login == \"$OWNER\")][0].number // empty")
+          lease=()
           if [ -n "$pr" ]; then
-            git checkout -q -B "$SYNC_BRANCH" "origin/$SYNC_BRANCH"
+            git fetch -q "$fork_url" "$SYNC_BRANCH"
+            git checkout -q -B "$SYNC_BRANCH" FETCH_HEAD
+            # Refuses the push if someone pushed a conflict fix after this fetch.
+            lease=("--force-with-lease=refs/heads/$SYNC_BRANCH:$(git rev-parse FETCH_HEAD)")
           else
             git checkout -q -B "$SYNC_BRANCH" "$next"
           fi
@@ -152,7 +170,7 @@ jobs:
               git commit -q -m "Format the CHANGELOGs after syncing main into $NEXT_BRANCH"
             fi
           fi
-          git push --force-with-lease origin "HEAD:refs/heads/$SYNC_BRANCH"
+          git push "${lease[@]:---force}" "$fork_url" "HEAD:refs/heads/$SYNC_BRANCH"
 
           body_file="$RUNNER_TEMP/body.md"
           {
@@ -174,7 +192,7 @@ jobs:
               gh pr ready "$pr" --undo || true
             fi
           else
-            args=(--base "$NEXT_BRANCH" --head "$SYNC_BRANCH" --title "Sync main into $NEXT_BRANCH" --body-file "$body_file" --label skip-changelog)
+            args=(--base "$NEXT_BRANCH" --head "$OWNER:$SYNC_BRANCH" --title "Sync main into $NEXT_BRANCH" --body-file "$body_file" --label skip-changelog)
             [ "$conflicted" = true ] && args+=(--draft)
             gh pr create "${args[@]}"
           fi
