@@ -3,6 +3,9 @@
 
 export {default as useThunderID} from './contexts/ThunderID/useThunderID';
 
+// The type of `preferences.theme`, so an app can type its theme overrides.
+export type {ThemePreferences} from '@thunderid/react';
+
 export {default as SignedIn} from './components/auth/guards/SignedIn/SignedIn';
 export type {SignedInProps} from './components/auth/guards/SignedIn/SignedIn';
 

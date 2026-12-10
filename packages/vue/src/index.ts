@@ -25,6 +25,9 @@ export {default as useFlow} from './composables/useFlow';
 export {default as useFlowMeta} from './composables/useFlowMeta';
 export {default as useI18n} from './composables/useI18n';
 export {default as useTheme} from './composables/useTheme';
+
+// The type of `preferences.theme`, so an app can type its theme overrides.
+export type {ThemePreferences} from '@thunderid/browser';
 export {default as useUser} from './composables/useUser';
 export {useOAuthCallback} from './composables/auth/useOAuthCallback';
 export type {UseOAuthCallbackOptions, OAuthCallbackPayload} from './composables/auth/useOAuthCallback';
