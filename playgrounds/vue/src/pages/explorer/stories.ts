@@ -52,6 +52,7 @@ import {ADMIN_COMPONENTS} from './adminStories';
 import {CUSTOM_RENDER_COMPONENTS, SAMPLE_VERIFICATION_STEP, submitSampleVerification} from './customRenderStories';
 import {ORGANIZATION_UNIT_ADMIN_STORIES, PROJECT_STORIES, SHARING_STORIES} from './managementAreaStories';
 import {SampleOrganizationUnitSwitcher} from './organizationUnitSamples';
+import {PASSKEY_COMPONENTS} from './passkeyStories';
 import {PERSONAL_AGENT_COMPONENTS} from './personalAgentStories';
 import {SESSION_COMPONENTS} from './sessionStories';
 import {bool, CARD_VARIANT, handler, num, omit, quoted, SIZE, slot, SOURCE_CONTROL, str, tpl} from './storyKit';
@@ -1327,6 +1328,7 @@ export const COMPONENTS: ComponentDef[] = [
   },
   ...PERSONAL_AGENT_COMPONENTS,
   ...SESSION_COMPONENTS,
+  ...PASSKEY_COMPONENTS,
   ...ADMIN_COMPONENTS,
   ...PROJECT_STORIES,
   ...ORGANIZATION_UNIT_ADMIN_STORIES,

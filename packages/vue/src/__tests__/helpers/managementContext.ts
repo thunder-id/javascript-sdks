@@ -45,6 +45,7 @@ export interface ManagementTestContext {
 export const createManagementContext = ({
   endpoints,
   fetcher = vi.fn<(url: string, init: RequestInit) => Promise<Response>>(),
+  isInitialized = true,
   isSignedIn = true,
   accessToken = 'token',
   grantedPermissions = [],
@@ -53,6 +54,7 @@ export const createManagementContext = ({
   endpoints?: Record<string, string>;
   fetcher?: MockFetcher;
   grantedPermissions?: string[];
+  isInitialized?: boolean;
   isSignedIn?: boolean;
 } = {}): ManagementTestContext => {
   const thunderID = {
@@ -63,6 +65,7 @@ export const createManagementContext = ({
     http: {fetcher, request: vi.fn(), requestAll: vi.fn()},
     instanceId: 0,
     invalidator: createResourceInvalidator(),
+    isInitialized: ref(isInitialized),
     isSignedIn: ref(isSignedIn),
   };
   const i18n = {

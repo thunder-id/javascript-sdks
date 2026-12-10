@@ -74,6 +74,36 @@ const toServerErrorBody = (body: string): string => {
 };
 
 /**
+ * Merges the caller's headers over the JSON defaults into a plain object, which is what the SDK's fetchers spread
+ * when they attach the access token. The caller's headers may be a plain object, a `Headers` instance or an array
+ * of name/value pairs, and a caller header replaces a default of the same name whatever its casing.
+ */
+const mergeHeaders = (headers: HeadersInit | undefined): Record<string, string> => {
+  const merged: Record<string, string> = {Accept: 'application/json', 'Content-Type': 'application/json'};
+
+  if (!headers) {
+    return merged;
+  }
+
+  const entries: [string, string][] = [];
+
+  if (Array.isArray(headers) || (typeof Headers !== 'undefined' && headers instanceof Headers)) {
+    new Headers(headers).forEach((value: string, name: string) => entries.push([name, value]));
+  } else {
+    entries.push(...Object.entries(headers as Record<string, string>));
+  }
+
+  entries.forEach(([name, value]: [string, string]) => {
+    Object.keys(merged)
+      .filter((existing: string) => existing.toLowerCase() === name.toLowerCase())
+      .forEach((existing: string) => delete merged[existing]);
+    merged[name] = value;
+  });
+
+  return merged;
+};
+
+/**
  * Performs a request against a management API resource and maps failures onto
  * {@link ThunderIDAPIError}. HTTP 403 and 404 get their own codes so a caller can tell a missing
  * permission from a missing resource. An OAuth 2.0 error body is carried the same way as the server's
@@ -123,11 +153,7 @@ const requestManagementResource = async <T>(
 
   const requestInit: RequestInit = {
     ...requestConfig,
-    headers: {
-      Accept: 'application/json',
-      'Content-Type': 'application/json',
-      ...requestConfig.headers,
-    },
+    headers: mergeHeaders(requestConfig.headers),
     method,
     ...(body !== undefined ? {body: JSON.stringify(body)} : {}),
   };

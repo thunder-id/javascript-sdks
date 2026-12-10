@@ -19,4 +19,14 @@ describe('loadMeFromAction', () => {
       code: 'Me-ResponseError-001',
     });
   });
+
+  it("keeps the server's own error code, so a component can show the message for it", async () => {
+    const error: unknown = await loadMeFromAction(
+      Promise.resolve({code: 'X-1', serverCode: 'PSK-1016', statusCode: 400, success: false}),
+    ).catch((caught: unknown) => caught);
+
+    expect(error).toBeInstanceOf(ThunderIDAPIError);
+    expect((error as ThunderIDAPIError).serverError?.code).toBe('PSK-1016');
+    expect((error as ThunderIDAPIError).message).toBe('Self-service request failed');
+  });
 });

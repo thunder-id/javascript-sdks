@@ -38,7 +38,7 @@ import type {
   ThunderIDContextProps as ReactContextProps,
   UserContextProps,
 } from '@thunderid/react';
-import {readConfig, readOrganizationUnits, readServerSession, readSessions} from '../app/actions';
+import {readConfig, readOrganizationUnits, readPasskeys, readServerSession, readSessions} from '../app/actions';
 import {COMPONENTS, STORY_COUNT} from '../explorer/stories';
 import {describeError, track} from '../lib/events';
 import {checkServerHealth} from '../lib/health';
@@ -659,6 +659,23 @@ export const CAPABILITIES: Capability[] = [
 
       return pass(
         `${page.totalResults} live session${page.totalResults === 1 ? '' : 's'}, ${current}. Revoke them in Components > ActiveSessions (live)`,
+      );
+    },
+    section: 'User',
+  },
+  {
+    api: 'GET /users/me/passkeys (server action) · <Passkeys />',
+    id: 'passkeys',
+    name: 'Passkeys',
+    run: async (getContext: () => CapabilityContext) => {
+      const gate: CapabilityResult | null = requireSignedIn(getContext());
+
+      if (gate) return gate;
+
+      const {passkeys} = await track('GET /users/me/passkeys (server action)', () => readPasskeys());
+
+      return pass(
+        `${passkeys.length} passkey${passkeys.length === 1 ? '' : 's'}. Add or remove them in Components > Passkeys (live)`,
       );
     },
     section: 'User',

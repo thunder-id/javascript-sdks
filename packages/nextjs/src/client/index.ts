@@ -45,6 +45,9 @@ export type {ChangeCredentialProps} from './components/account/ChangeCredential/
 export {default as ActiveSessions} from './components/account/ActiveSessions/ActiveSessions';
 export type {ActiveSessionsProps} from './components/account/ActiveSessions/ActiveSessions';
 
+export {default as Passkeys} from './components/account/Passkeys/Passkeys';
+export type {PasskeysProps} from './components/account/Passkeys/Passkeys';
+
 export {default as OrganizationUnitSwitcher} from './components/account/OrganizationUnitSwitcher/OrganizationUnitSwitcher';
 export type {OrganizationUnitSwitcherProps} from './components/account/OrganizationUnitSwitcher/OrganizationUnitSwitcher';
 

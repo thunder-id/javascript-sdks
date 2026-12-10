@@ -54,6 +54,14 @@ export {default as unsuspendMeAgent} from './api/account/unsuspendMeAgent';
 export type {UnsuspendMeAgentConfig} from './api/account/unsuspendMeAgent';
 export {default as suspendAllMeAgents} from './api/account/suspendAllMeAgents';
 export type {SuspendAllMeAgentsConfig} from './api/account/suspendAllMeAgents';
+export {default as getMePasskeys} from './api/account/getMePasskeys';
+export type {GetMePasskeysConfig} from './api/account/getMePasskeys';
+export {default as startMePasskeyRegistration} from './api/account/startMePasskeyRegistration';
+export type {StartMePasskeyRegistrationConfig} from './api/account/startMePasskeyRegistration';
+export {default as finishMePasskeyRegistration} from './api/account/finishMePasskeyRegistration';
+export type {FinishMePasskeyRegistrationConfig} from './api/account/finishMePasskeyRegistration';
+export {default as deleteMePasskey} from './api/account/deleteMePasskey';
+export type {DeleteMePasskeyConfig} from './api/account/deleteMePasskey';
 
 export {default as getApplications} from './api/management/applications/getApplications';
 export type {GetApplicationsConfig} from './api/management/applications/getApplications';
@@ -543,6 +551,7 @@ export {default as BackchannelLogoutConstants} from './constants/BackchannelLogo
 export {default as OIDCRequestConstants} from './constants/OIDCRequestConstants';
 export {default as VendorConstants} from './constants/VendorConstants';
 export {default as CredentialConstants} from './constants/CredentialConstants';
+export {default as PasskeyConstants} from './constants/PasskeyConstants';
 export {default as ConsentConstants} from './constants/ConsentConstants';
 export {default as ApplicationQueryKeys} from './constants/ApplicationQueryKeys';
 export {default as UserQueryKeys} from './constants/UserQueryKeys';
@@ -798,6 +807,12 @@ export type {
   UserUsage,
   UserUsagesResponse,
 } from './models/managed-user';
+export type {
+  Passkey,
+  PasskeyListResponse,
+  PasskeyRegistrationCredential,
+  PasskeyRegistrationStartResponse,
+} from './models/passkey';
 export type {
   AccountLifecycleAction,
   AccountLifecycleOptions,
@@ -1269,6 +1284,7 @@ export {default as resolveChangeCredentialPolicy} from './utils/resolveChangeCre
 export {default as supportsCredential} from './utils/supportsCredential';
 export {default as mapCredentialUpdateError} from './utils/mapCredentialUpdateError';
 export type {CredentialUpdateErrorField, CredentialUpdateErrorResult} from './utils/mapCredentialUpdateError';
+export {default as resolvePasskeyErrorKey} from './utils/resolvePasskeyErrorKey';
 export {default as mapSelectPageError} from './utils/mapSelectPageError';
 export type {SelectPageErrorResult} from './utils/mapSelectPageError';
 export {default as resolveMeta} from './utils/resolveMeta';

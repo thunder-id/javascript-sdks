@@ -43,6 +43,7 @@ import {bool, fromReact, isLive, jsx, num, omit, str} from './helpers';
 import Narrow from './Narrow';
 import {ORGANIZATION_UNIT_ADMIN_STORIES} from './organizationUnitAdminStories';
 import {ORGANIZATION_UNIT_SWITCHER_STORY} from './organizationUnitStories';
+import {PASSKEYS_STORY} from './passkeyStories';
 import {PERSONAL_AGENT_DETAILS_STORY, PERSONAL_AGENT_LIST_STORY} from './personalAgentStories';
 import {PROJECT_STORIES} from './projectStories';
 import {ACTIVE_SESSIONS_STORY} from './sessionStories';
@@ -617,6 +618,7 @@ export const COMPONENTS: ComponentDef[] = [
   PERSONAL_AGENT_LIST_STORY,
   PERSONAL_AGENT_DETAILS_STORY,
   ACTIVE_SESSIONS_STORY,
+  PASSKEYS_STORY,
   ...ADMIN_COMPONENTS,
   ...PROJECT_STORIES,
   ...ORGANIZATION_UNIT_ADMIN_STORIES,

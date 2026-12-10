@@ -1,7 +1,12 @@
 // Copyright 2025 The ThunderID Authors
 // SPDX-License-Identifier: Apache-2.0
 
-import {ThunderIDRuntimeError, arrayBufferToBase64url, base64urlToArrayBuffer} from '@thunderid/browser';
+import {
+  ThunderIDRuntimeError,
+  arrayBufferToBase64url,
+  base64urlToArrayBuffer,
+  toPasskeyRegistrationError,
+} from '@thunderid/browser';
 
 /**
  * Handles WebAuthn/Passkey registration flow for browser environments.
@@ -72,26 +77,7 @@ export const handlePasskeyRegistration = async (challengeData: string): Promise<
 
     return JSON.stringify(registrationResponse);
   } catch (error) {
-    if (error instanceof ThunderIDRuntimeError) {
-      throw error;
-    }
-
-    if (error instanceof Error) {
-      // Map specific WebAuthn errors to ThunderIDRuntimeError/friendly messages as needed
-      throw new ThunderIDRuntimeError(
-        'Passkey registration failed. Please try again.',
-        'browser-webauthn-registration-error',
-        'browser',
-        `WebAuthn registration failed with error: ${error.name}: ${error.message}`,
-      );
-    }
-
-    throw new ThunderIDRuntimeError(
-      'Passkey registration failed due to an unexpected error.',
-      'browser-webauthn-unexpected-error',
-      'browser',
-      'An unexpected error occurred during WebAuthn registration.',
-    );
+    throw toPasskeyRegistrationError(error);
   }
 };
 

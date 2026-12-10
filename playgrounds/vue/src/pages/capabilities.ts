@@ -4,9 +4,11 @@
 import {
   createHttpClientFetcher,
   EmbeddedFlowType,
+  getMePasskeys,
   getUserTypes,
   ManagedSessionListResponse,
   ManagedUserTypeListResponse,
+  PasskeyListResponse,
   resolveResourceEndpoint,
   ResourceEndpointKey,
   SessionData,
@@ -584,6 +586,28 @@ export const CAPABILITIES: Capability[] = [
       return pass(
         `${plural(page.totalResults, 'live session')}, ${current}. Revoke them in Components > ActiveSessions (live)`,
       );
+    },
+    section: 'User',
+  },
+  {
+    api: 'getMePasskeys() · <Passkeys />',
+    id: 'passkeys',
+    name: 'Passkeys',
+    run: async (context: CapabilityContext) => {
+      const gate: CapabilityResult | null = requireSignedIn(context);
+
+      if (gate) return gate;
+
+      const {sdk} = context;
+      const {passkeys}: PasskeyListResponse = await track('getMePasskeys', () =>
+        getMePasskeys({
+          baseUrl: sdk.baseUrl,
+          fetcher: sdk.http.fetcher ?? createHttpClientFetcher(sdk.instanceId),
+          url: resolveResourceEndpoint('usersMePasskeys', {endpoints: sdk.endpoints}),
+        }),
+      );
+
+      return pass(`${plural(passkeys.length, 'passkey')}. Add or remove them in Components > Passkeys (live)`);
     },
     section: 'User',
   },
