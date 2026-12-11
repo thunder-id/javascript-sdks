@@ -9,6 +9,7 @@ import {effectScope, shallowRef} from 'vue';
 
 const fetchMock = vi.fn();
 const mutate = vi.fn();
+const mutationLoading = shallowRef(false);
 const resources: {key: () => unknown; load: () => Promise<unknown>}[] = [];
 const mutations: {invalidates: () => unknown; run: (variables?: unknown) => Promise<unknown>}[] = [];
 let resource: {data: unknown; error: Error | null};
@@ -20,7 +21,7 @@ vi.mock('@thunderid/vue', () => ({
   useResourceMutation: (run: any, invalidates: any) => {
     mutations.push({invalidates, run});
 
-    return {error: shallowRef(mutationError), isLoading: shallowRef(false), mutate};
+    return {error: shallowRef(mutationError), isLoading: mutationLoading, mutate};
   },
   useResourceQuery: (key: any, load: any) => {
     resources.push({key, load});
@@ -40,12 +41,16 @@ const setup = (props: Record<string, unknown>, slots: Record<string, unknown> = 
   return {children: () => render().children as any, props: () => render().props as any, scope};
 };
 
+// Lets the queued revokes run.
+const settle = () => new Promise((resolve) => setTimeout(resolve, 0));
+
 describe('ActiveSessions (Nuxt)', () => {
   beforeEach(() => {
     resources.length = 0;
     mutations.length = 0;
     resource = {data: undefined, error: null};
     mutationError = null;
+    mutationLoading.value = false;
     fetchMock.mockResolvedValue({sessions: []});
     mutate.mockResolvedValue(undefined);
     vi.stubGlobal('$fetch', fetchMock);
@@ -74,6 +79,7 @@ describe('ActiveSessions (Nuxt)', () => {
 
     props().onRevoke('s/1');
     props().onRevokeOthers();
+    await settle();
     expect(mutate.mock.calls).toEqual([['s/1'], [null]]);
 
     await mutations[0].run('s/1');
@@ -81,6 +87,45 @@ describe('ActiveSessions (Nuxt)', () => {
     await mutations[0].run(null);
     expect(fetchMock).toHaveBeenLastCalledWith('/api/auth/user/sessions', {method: 'DELETE'});
     expect(mutations[0].invalidates()).toEqual([[SessionQueryKeys.ME_SESSIONS]]);
+    scope.stop();
+  });
+
+  it('queues a revoke started while another is in flight, and skips a repeat', async () => {
+    const waiting: (() => void)[] = [];
+    // Holds each revoke until released, oldest first, loading meanwhile as the mutation does.
+    mutate.mockImplementation(() => {
+      mutationLoading.value = true;
+
+      return new Promise<void>((resolve) => {
+        waiting.push(() => {
+          mutationLoading.value = false;
+          resolve();
+        });
+      });
+    });
+    const release = async () => {
+      waiting.shift()?.();
+      await settle();
+    };
+    const {props, scope} = setup({});
+
+    props().onRevoke('s-1');
+    props().onRevoke('s-2');
+    props().onRevoke('s-1');
+    expect(mutate.mock.calls).toEqual([['s-1']]);
+    expect(props().revokingSessionId).toBe('s-1');
+
+    await release();
+    expect(mutate.mock.calls).toEqual([['s-1'], ['s-2']]);
+    expect(props().revokingSessionId).toBe('s-2');
+
+    await release();
+    expect(mutate.mock.calls).toEqual([['s-1'], ['s-2']]);
+    expect(props().revokingSessionId).toBeNull();
+
+    props().onRevokeOthers();
+    expect(mutate.mock.calls).toEqual([['s-1'], ['s-2'], [null]]);
+    expect(props().revokingOthers).toBe(true);
     scope.stop();
   });
 
