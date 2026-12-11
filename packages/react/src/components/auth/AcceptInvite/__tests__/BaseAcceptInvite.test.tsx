@@ -7,8 +7,11 @@ import {afterEach, describe, expect, it, vi} from 'vitest';
 import I18nProvider from '../../../../contexts/I18n/I18nProvider';
 import ThemeProvider from '../../../../contexts/Theme/ThemeProvider';
 import ThunderIDContext, {ThunderIDContextProps} from '../../../../contexts/ThunderID/ThunderIDContext';
+import {initiateOAuthRedirect} from '../../../../utils/oauth';
 import Consent from '../../flow/Consent';
 import BaseAcceptInvite, {type BaseAcceptInviteRenderProps} from '../BaseAcceptInvite';
+
+vi.mock('../../../../utils/oauth', () => ({initiateOAuthRedirect: vi.fn()}));
 
 const consentPrompt = [
   {
@@ -314,5 +317,57 @@ describe('BaseAcceptInvite link states', () => {
     expect(signIn).toBeDefined();
     fireEvent.click(signIn!);
     expect(onGoToSignIn).toHaveBeenCalledTimes(1);
+  });
+
+  it('follows a redirect the link check answers with, still checking the link', async () => {
+    const redirectURL = 'https://idp.example.com/authorize?state=s-1';
+    const container: HTMLElement = renderBuiltIn({
+      executionId: 'exec-1',
+      inviteToken: 'token-1',
+      onSubmit: vi.fn().mockResolvedValue({
+        data: {redirectURL},
+        executionId: 'exec-1',
+        flowStatus: 'INCOMPLETE',
+        type: 'REDIRECTION',
+      }),
+    });
+
+    await waitFor(() => expect(initiateOAuthRedirect).toHaveBeenCalledWith(redirectURL, 'thunderid'));
+    expect(container.textContent).toContain('Checking your link...');
+  });
+
+  it('says the link cannot be used when the redirect cannot start', async () => {
+    vi.mocked(initiateOAuthRedirect).mockImplementationOnce(() => {
+      throw new TypeError('Invalid URL');
+    });
+    const container: HTMLElement = renderBuiltIn({
+      executionId: 'exec-1',
+      inviteToken: 'token-1',
+      onError: vi.fn(),
+      onSubmit: vi.fn().mockResolvedValue({
+        data: {redirectURL: 'not-a-url'},
+        executionId: 'exec-1',
+        flowStatus: 'INCOMPLETE',
+        type: 'REDIRECTION',
+      }),
+    });
+
+    await waitFor(() => expect(container.textContent).toContain("This link can't be used"));
+  });
+
+  it('stops checking the link when the return from the identity provider answers with a next step', async () => {
+    window.history.replaceState({}, '', '/invite?code=code-1');
+    sessionStorage.setItem('thunderid_execution_id', 'exec-1');
+    const onSubmit = vi
+      .fn()
+      .mockResolvedValue({data: {components: []}, executionId: 'exec-1', flowStatus: 'INCOMPLETE', type: 'VIEW'});
+    const container: HTMLElement = renderBuiltIn({onError: vi.fn(), onSubmit});
+
+    await waitFor(() => expect(onSubmit).toHaveBeenCalled());
+    await waitFor(() => expect(container.textContent).not.toContain('Checking your link...'));
+    expect(container.textContent).not.toContain("This link can't be used");
+
+    sessionStorage.removeItem('thunderid_execution_id');
+    window.history.replaceState({}, '', '/');
   });
 });

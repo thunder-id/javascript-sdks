@@ -1,7 +1,7 @@
 // Copyright 2025 The ThunderID Authors
 // SPDX-License-Identifier: Apache-2.0
 
-import {navigate, getVendorPrefix} from '@thunderid/browser';
+import {ThunderIDRuntimeError, navigate, getVendorPrefix} from '@thunderid/browser';
 
 /**
  * Initiates OAuth redirect with CSRF protection.
@@ -11,6 +11,17 @@ import {navigate, getVendorPrefix} from '@thunderid/browser';
  * @param vendor - Vendor/brand namespace used to prefix the sessionStorage key. Defaults to `'thunderid'`.
  */
 export function initiateOAuthRedirect(redirectURL: string, vendor?: string): void {
+  const redirectUrlObj: URL = new URL(redirectURL);
+
+  if (redirectUrlObj.protocol !== 'https:' && redirectUrlObj.protocol !== 'http:') {
+    throw new ThunderIDRuntimeError(
+      'The federated sign-in URL is not an http or https URL.',
+      'oauth-redirect-url-invalid-scheme',
+      'vue',
+      'A federated sign-in step can only redirect to an http or https URL.',
+    );
+  }
+
   const basePath: string = document.querySelector('base')?.getAttribute('href') || '';
   let returnPath: string = window.location.pathname;
 
@@ -28,7 +39,6 @@ export function initiateOAuthRedirect(redirectURL: string, vendor?: string): voi
     }),
   );
 
-  const redirectUrlObj: URL = new URL(redirectURL);
   redirectUrlObj.searchParams.set('state', state);
 
   navigate(redirectUrlObj.toString());
