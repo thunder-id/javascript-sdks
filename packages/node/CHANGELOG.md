@@ -1,3 +1,11 @@
+## 1.29.1
+
+Released because it depends on @thunderid/javascript, which this release also updates.
+
+No changes to this SDK since sdk/node/v1.29.0.
+
+**Full Changelog**: https://github.com/thunder-id/javascript-sdks/compare/sdk/node/v1.29.0...node/v1.29.1
+
 ## 1.29.0
 
 No changes to this SDK since sdk/node/v1.28.0.

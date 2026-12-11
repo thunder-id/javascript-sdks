@@ -1,3 +1,17 @@
+## 1.33.0
+
+### 🚀 Features
+
+- Add <Passkeys /> across the React, Vue and Next.js SDKs by @brionmario in
+  https://github.com/thunder-id/javascript-sdks/pull/221
+
+### 🐛 Bug Fixes
+
+- Accept plain values in theme component overrides and export ThemePreferences by @brionmario in
+  https://github.com/thunder-id/javascript-sdks/pull/220
+
+**Full Changelog**: https://github.com/thunder-id/javascript-sdks/compare/sdk/nextjs/v1.32.0...nextjs/v1.33.0
+
 ## 1.32.0
 
 ### 🚀 Features
