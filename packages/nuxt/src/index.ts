@@ -25,7 +25,7 @@ export type {ThunderIDMiddlewareOptions} from './runtime/middleware/defineThunde
 // Only ThunderIDContext is exposed — it is the return type of useThunderID()
 // and users may need it to type custom wrappers. The individual *ContextValue
 // types are internal implementation details; use ReturnType<typeof useXxx> instead.
-export type {ThunderIDContext} from '@thunderid/vue';
+export type {ThunderIDContext, ThemePreferences} from '@thunderid/vue';
 
 // ── Errors ─────────────────────────────────────────────────────────────────
 export {ThunderIDError, ErrorCode} from './runtime/errors';

@@ -55,6 +55,9 @@ export * from './contexts/Theme/ThemeProvider';
 
 export {default as useTheme} from './contexts/Theme/useTheme';
 
+// The type of `preferences.theme`, so an app can type its theme overrides.
+export type {ThemePreferences} from '@thunderid/browser';
+
 export {default as useBrowserUrl} from './hooks/useBrowserUrl';
 export * from './hooks/useBrowserUrl';
 

@@ -81,4 +81,20 @@ describe('createTheme', () => {
     expect(theme.cssVariables['--thunderid-color-primary-main']).toBeDefined();
     expect(theme.vars.colors.primary.main).toBe('var(--thunderid-color-primary-main)');
   });
+  it('should accept component style overrides as plain values', () => {
+    // Typed without a cast: component overrides are `Record<string, any>` slots, and a partial of them
+    // must still accept plain values such as a border radius string.
+    const theme: Theme = createTheme({
+      components: {
+        Button: {styleOverrides: {root: {borderRadius: '999px'}}},
+        Field: {styleOverrides: {root: {borderRadius: '16px'}}},
+      },
+    });
+
+    expect(theme.cssVariables['--thunderid-component-button-root-borderRadius']).toBe('999px');
+    expect(theme.cssVariables['--thunderid-component-field-root-borderRadius']).toBe('16px');
+    expect(theme.vars.components?.Button?.root?.borderRadius).toBe(
+      'var(--thunderid-component-button-root-borderRadius)',
+    );
+  });
 });
