@@ -87,6 +87,7 @@ describe('resolveResourceEndpoint', (): void => {
       'usersMeCredentials',
       'usersMeMeta',
       'usersMeOrganizationUnits',
+      'usersMePasskeys',
       'usersMeSessions',
       'variables',
     ]);

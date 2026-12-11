@@ -85,6 +85,46 @@ describe('requestManagementResource', () => {
     });
   });
 
+  it('merges caller headers given as a Headers instance or as name/value pairs', async () => {
+    const fetcher: FetcherMock = createFetcher(okResponse({}));
+
+    await requestManagementResource(
+      {baseUrl: 'https://localhost:8090', fetcher, headers: new Headers({'X-Trace': 't'})},
+      request,
+    );
+    await requestManagementResource({baseUrl: 'https://localhost:8090', fetcher, headers: [['X-Trace', 't']]}, request);
+
+    [0, 1].forEach((call: number) => {
+      expect(fetcher.mock.calls[call][1]?.headers).toEqual({
+        Accept: 'application/json',
+        'Content-Type': 'application/json',
+        'x-trace': 't',
+      });
+    });
+  });
+
+  it('lets a caller header replace a default whatever its casing', async () => {
+    const fetcher: FetcherMock = createFetcher(okResponse({}));
+
+    await requestManagementResource(
+      {baseUrl: 'https://localhost:8090', fetcher, headers: {'content-type': 'application/scim+json'}},
+      request,
+    );
+    await requestManagementResource(
+      {baseUrl: 'https://localhost:8090', fetcher, headers: new Headers({Accept: 'text/plain'})},
+      request,
+    );
+
+    expect(fetcher.mock.calls[0][1]?.headers).toEqual({
+      Accept: 'application/json',
+      'content-type': 'application/scim+json',
+    });
+    expect(fetcher.mock.calls[1][1]?.headers).toEqual({
+      accept: 'text/plain',
+      'Content-Type': 'application/json',
+    });
+  });
+
   it('returns undefined for a delete without parsing the body', async () => {
     const response: Response = okResponse(undefined, 204);
     const json: Mock = vi.fn();

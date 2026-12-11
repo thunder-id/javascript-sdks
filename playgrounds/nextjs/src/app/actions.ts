@@ -3,7 +3,7 @@
 
 'use server';
 
-import type {AccessibleOrganizationUnitList, ManagedSessionListResponse} from '@thunderid/browser';
+import type {AccessibleOrganizationUnitList, ManagedSessionListResponse, PasskeyListResponse} from '@thunderid/browser';
 import {thunderid} from '@thunderid/nextjs/server';
 import {ConfigSummary, getConfigSummary} from '../lib/serverConfig';
 import {loadServerSession, ServerSession} from '../lib/serverSession';
@@ -71,4 +71,30 @@ export const readSessions = async (): Promise<ManagedSessionListResponse> => {
   }
 
   return (await response.json()) as ManagedSessionListResponse;
+};
+
+/**
+ * Lists the signed-in user's passkeys from `/users/me/passkeys` with the server-held access token, the request
+ * `<Passkeys />` makes through its own server action, so the token stays on the server.
+ */
+export const readPasskeys = async (): Promise<PasskeyListResponse> => {
+  const client = await thunderid();
+  const sessionId: string | undefined = await client.getSessionId();
+
+  if (!sessionId) {
+    throw new Error('Not signed in');
+  }
+
+  // The request carries the access token, so it never follows a redirect.
+  const response: Response = await fetch(`${getConfigSummary().baseUrl}/users/me/passkeys`, {
+    cache: 'no-store',
+    headers: {Accept: 'application/json', Authorization: `Bearer ${await client.getAccessToken(sessionId)}`},
+    redirect: 'error',
+  });
+
+  if (!response.ok) {
+    throw new Error(`HTTP ${response.status}`);
+  }
+
+  return (await response.json()) as PasskeyListResponse;
 };

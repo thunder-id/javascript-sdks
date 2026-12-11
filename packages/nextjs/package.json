@@ -55,13 +55,16 @@
     "tslib": "catalog:"
   },
   "devDependencies": {
+    "@testing-library/react": "catalog:",
     "@thunderid/eslint-plugin": "catalog:",
     "@thunderid/prettier-config": "catalog:",
     "@types/node": "catalog:",
     "eslint": "catalog:",
+    "jsdom": "catalog:",
     "next": "16.5.0",
     "prettier": "catalog:",
     "react": "catalog:",
+    "react-dom": "catalog:",
     "rimraf": "catalog:",
     "rolldown": "catalog:",
     "typescript": "catalog:",

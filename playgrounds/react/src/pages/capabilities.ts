@@ -13,6 +13,7 @@ import {
   getGroup,
   getGroupMembers,
   getMeAgents,
+  getMePasskeys,
   getMeSessions,
   getGroups,
   getRole,
@@ -571,6 +572,28 @@ export const CAPABILITIES: Capability[] = [
       return pass(
         `${plural(page.totalResults, 'live session')}, ${current}. Revoke them in Components > ActiveSessions (live)`,
       );
+    },
+    section: 'User',
+  },
+  {
+    api: 'getMePasskeys() · <Passkeys />',
+    id: 'passkeys',
+    name: 'Passkeys',
+    run: async (getContext: () => CapabilityContext) => {
+      const gate: CapabilityResult | null = requireSignedIn(getContext());
+
+      if (gate) return gate;
+
+      const {sdk} = getContext();
+      const {passkeys} = await track('getMePasskeys', () =>
+        getMePasskeys({
+          baseUrl: sdk.baseUrl,
+          fetcher: createTokenFetcher(sdk.getAccessToken),
+          url: resolveResourceEndpoint('usersMePasskeys', {endpoints: sdk.endpoints}),
+        }),
+      );
+
+      return pass(`${plural(passkeys.length, 'passkey')}. Add or remove them in Components > Passkeys (live)`);
     },
     section: 'User',
   },
