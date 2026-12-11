@@ -1,7 +1,7 @@
 // Copyright 2025 The ThunderID Authors
 // SPDX-License-Identifier: Apache-2.0
 
-import {navigate as browserNavigate, getVendorPrefix} from '@thunderid/browser';
+import {navigate as browserNavigate, getVendorPrefix, hasSameOriginOpener} from '@thunderid/browser';
 import {type Component, defineComponent, inject, onMounted} from 'vue';
 import {THUNDERID_KEY} from '../../keys';
 import type {ThunderIDContext} from '../../models/contexts';
@@ -65,8 +65,9 @@ const Callback: Component = defineComponent({
 
         // 1a. If running inside a popup (e.g. social signup), send OAuth params
         //     back to the opener via postMessage. The parent window's handler will
-        //     close this popup after processing the code.
-        if (window.opener) {
+        //     close this popup after processing the code. A popup opened by a relying party
+        //     on another origin (its whole sign-in in a popup) continues the flow here instead.
+        if (hasSameOriginOpener()) {
           window.opener.postMessage({code, error: oauthError, errorDescription, nonce, state}, window.location.origin);
           return;
         }
