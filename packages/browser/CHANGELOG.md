@@ -1,3 +1,12 @@
+## 1.34.0
+
+### 🚀 Features
+
+- Add <Passkeys /> across the React, Vue and Next.js SDKs by @brionmario in
+  https://github.com/thunder-id/javascript-sdks/pull/221
+
+**Full Changelog**: https://github.com/thunder-id/javascript-sdks/compare/sdk/browser/v1.33.0...browser/v1.34.0
+
 ## 1.33.0
 
 ### 🚀 Features

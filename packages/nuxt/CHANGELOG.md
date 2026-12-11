@@ -1,3 +1,12 @@
+## 1.31.1
+
+### 🐛 Bug Fixes
+
+- Accept plain values in theme component overrides and export ThemePreferences by @brionmario in
+  https://github.com/thunder-id/javascript-sdks/pull/220
+
+**Full Changelog**: https://github.com/thunder-id/javascript-sdks/compare/sdk/nuxt/v1.31.0...nuxt/v1.31.1
+
 ## 1.31.0
 
 ### 🚀 Features
