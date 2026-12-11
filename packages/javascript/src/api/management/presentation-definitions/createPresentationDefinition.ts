@@ -23,7 +23,7 @@ export interface CreatePresentationDefinitionConfig extends ManagementRequestCon
  *
  * @example
  * ```typescript
- * const item = await createPresentationDefinition({baseUrl: 'https://localhost:8090', payload: {handle: 'pid', ouId, vct: 'urn:example:pid:1'}});
+ * const item = await createPresentationDefinition({baseUrl: 'https://localhost:8090', payload: {handle: 'pid', ouId, trustedIssuers: [issuerConnectionId], vct: 'urn:example:pid:1'}});
  * ```
  */
 const createPresentationDefinition = async ({

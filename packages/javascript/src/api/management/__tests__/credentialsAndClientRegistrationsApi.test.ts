@@ -11,6 +11,7 @@ import {
   requests,
 } from './helpers/managementRequests';
 import ThunderIDAPIError from '../../../errors/ThunderIDAPIError';
+import {PresentationDefinition, PresentationDefinitionRequest} from '../../../models/presentation-definition';
 import deleteClientRegistration from '../client-registrations/deleteClientRegistration';
 import getClientRegistration from '../client-registrations/getClientRegistration';
 import registerClient from '../client-registrations/registerClient';
@@ -33,11 +34,12 @@ const credential = {
   vct: 'urn:example:pid:1',
 };
 
-const definition = {
+const definition: PresentationDefinitionRequest = {
   claimValues: {country: ['LK']},
   handle: 'example-pid',
   mandatoryClaims: ['given_name'],
   ouId: 'ou-1',
+  trustedIssuers: ['issuer-1'],
   vct: 'urn:example:pid:1',
 };
 
@@ -140,6 +142,20 @@ describe('presentation definitions API', () => {
   itMapsForbiddenAndNotFound('getPresentationDefinition', (fetcher) =>
     getPresentationDefinition({baseUrl, definitionId: 'vp-1', fetcher}),
   );
+
+  it('returns the trusted issuers and sign-in capability as the server sent them', async () => {
+    const stored: PresentationDefinition = {
+      ...definition,
+      canSignIn: true,
+      format: 'dc+sd-jwt',
+      id: 'vp-1',
+      trustedIssuers: ['issuer-1', 'issuer-2'],
+    };
+
+    await expect(
+      getPresentationDefinition({baseUrl, definitionId: 'vp-1', fetcher: createFetcher(stored)}),
+    ).resolves.toEqual(stored);
+  });
 
   it('uses the presentationDefinitions endpoint override as the collection URL', async () => {
     const fetcher: FetcherMock = createFetcher();

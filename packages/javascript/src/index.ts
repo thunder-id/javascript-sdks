@@ -968,6 +968,7 @@ export type {
 } from './models/credential-configuration';
 export type {
   PresentationDefinition,
+  PresentationDefinitionBase,
   PresentationDefinitionRequest,
   PresentationDefinitionSummary,
 } from './models/presentation-definition';
