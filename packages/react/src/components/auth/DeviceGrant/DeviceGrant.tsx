@@ -10,6 +10,7 @@ import {
   ThunderIDAPIError,
   ThunderIDRuntimeError,
   executeEmbeddedDeviceGrantFlow,
+  resolveFieldErrorMessage,
 } from '@thunderid/browser';
 import type {
   ConsentPurposeData,
@@ -478,11 +479,13 @@ const DeviceGrant: FC<DeviceGrantProps> = ({
   const fieldErrors = useMemo<Record<string, string>>(() => {
     const errors: Record<string, string> = {};
     (serverFieldErrors ?? []).forEach((fieldError: DeviceGrantFieldError) => {
-      if (!(fieldError.identifier in errors)) errors[fieldError.identifier] = fieldError.message;
+      if (!(fieldError.identifier in errors)) {
+        errors[fieldError.identifier] = resolveFieldErrorMessage(fieldError.message, {meta, t});
+      }
     });
 
     return errors;
-  }, [serverFieldErrors]);
+  }, [meta, serverFieldErrors, t]);
 
   if (children) {
     return (

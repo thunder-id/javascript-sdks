@@ -1,10 +1,11 @@
 // Copyright 2026 The ThunderID Authors
 // SPDX-License-Identifier: Apache-2.0
 
-import {cleanup, fireEvent, render, screen, waitFor} from '@testing-library/react';
+import {act, cleanup, fireEvent, render, screen, waitFor} from '@testing-library/react';
 import {
   CONSENT_VALIDITY_PERIOD_KEY,
   type ConsentDecisions,
+  type FieldError,
   I18nPreferences,
   ThunderIDAPIError,
   ThunderIDRuntimeError,
@@ -1010,5 +1011,66 @@ describe('SignIn bounded to an organization unit', () => {
 
     expect(signIn.mock.calls[0][0]).toMatchObject({applicationId: 'app1', flowType: 'AUTHENTICATION', ouId: 'ou-acme'});
     expect(signIn.mock.calls[1][0]).not.toHaveProperty('ouId');
+  });
+});
+
+describe('SignIn server field errors', () => {
+  const step = (fieldErrors?: FieldError[]): Record<string, unknown> => ({
+    data: {
+      fieldErrors,
+      meta: {components: [{id: 'input_username', label: 'Username', ref: 'username', type: 'TEXT_INPUT'}]},
+    },
+    executionId: 'exec-1',
+    flowStatus: 'INCOMPLETE',
+    type: 'VIEW',
+  });
+
+  beforeEach(() => {
+    mockSignIn.mockReset();
+    sessionStorage.clear();
+    window.history.replaceState({}, '', '/signin');
+  });
+
+  afterEach(() => {
+    cleanup();
+  });
+
+  it('translates the server field errors it gives the render props', async () => {
+    let latest: SignInRenderProps | undefined;
+    mockSignIn.mockResolvedValueOnce(step()).mockResolvedValueOnce(
+      step([
+        {identifier: 'username', message: 'validation.pattern.invalid'},
+        {identifier: 'mobile', message: 'Enter the number with the country code.'},
+      ]),
+    );
+
+    render(
+      <ThunderIDContext.Provider value={{...thunderIDContext, applicationId: 'app-1'}}>
+        <I18nProvider
+          preferences={{language: 'en-US', storageStrategy: 'none', urlParam: false} as unknown as I18nPreferences}
+        >
+          <ThemeProvider>
+            <SignIn>
+              {(renderProps: SignInRenderProps) => {
+                latest = renderProps;
+                return null;
+              }}
+            </SignIn>
+          </ThemeProvider>
+        </I18nProvider>
+      </ThunderIDContext.Provider>,
+    );
+    await waitFor(() => expect(latest?.components).toHaveLength(1));
+
+    await act(async () => {
+      await latest?.onSubmit({action: 'action_continue', inputs: {username: 'a b'}});
+    });
+
+    await waitFor(() =>
+      expect(latest?.fieldErrors).toEqual({
+        mobile: 'Enter the number with the country code.',
+        username: 'This value does not match the required format.',
+      }),
+    );
   });
 });
