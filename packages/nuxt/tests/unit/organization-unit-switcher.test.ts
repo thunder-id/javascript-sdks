@@ -8,6 +8,7 @@ import {effectScope, nextTick, ref} from 'vue';
 
 const switchOrganizationUnit = vi.fn();
 const fetchMock = vi.fn();
+const currentOrganizationUnit = ref<Record<string, string>>({id: 'ou-1'});
 
 vi.mock('@thunderid/browser', () => ({
   withVendorCSSClassPrefix: (name: string) => `thunderid-${name}`,
@@ -19,7 +20,7 @@ vi.mock('@thunderid/vue', () => ({
 }));
 
 vi.mock('#imports', () => ({
-  useThunderID: () => ({currentOrganizationUnit: ref({id: 'ou-1'}), switchOrganizationUnit}),
+  useThunderID: () => ({currentOrganizationUnit, switchOrganizationUnit}),
 }));
 
 const {default: OrganizationUnitSwitcher} = await import(
@@ -61,6 +62,7 @@ const setup = (props: Record<string, unknown> = {}, slots: Record<string, unknow
 
 describe('OrganizationUnitSwitcher (Nuxt)', () => {
   beforeEach(() => {
+    currentOrganizationUnit.value = {id: 'ou-1'};
     vi.stubGlobal('$fetch', fetchMock);
     fetchMock.mockResolvedValue({count: 2, current: 'ou-1', organizationUnits: units, startIndex: 1, totalResults: 2});
   });
@@ -85,6 +87,18 @@ describe('OrganizationUnitSwitcher (Nuxt)', () => {
     expect(emit).toHaveBeenCalledWith('switch', units[1]);
     // A switch that stays on the page marks the new unit and ends the busy state.
     expect(render().props).toMatchObject({current: 'ou-2', switchingId: null});
+
+    scope.stop();
+  });
+
+  it('names the current unit from the session when the page does not list it', async () => {
+    currentOrganizationUnit.value = {handle: 'c', id: 'ou-3', name: 'C'};
+    fetchMock.mockResolvedValue({count: 2, current: 'ou-3', organizationUnits: units, startIndex: 1, totalResults: 12});
+    const {render, scope} = setup();
+    (render().props as any).onPageChange(0);
+    await flush();
+
+    expect(render().props).toMatchObject({current: 'ou-3', currentName: 'C'});
 
     scope.stop();
   });
