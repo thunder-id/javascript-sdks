@@ -128,10 +128,15 @@ const OrganizationUnitSwitcher: FC<OrganizationUnitSwitcherProps> = ({
     }
   };
 
+  const current: string | null =
+    (list?.current === '' ? undefined : list?.current) ?? currentOrganizationUnit?.id ?? null;
+
   return (
     <BaseOrganizationUnitSwitcher
       {...rest}
-      current={(list?.current === '' ? undefined : list?.current) ?? currentOrganizationUnit?.id ?? null}
+      current={current}
+      // The session's unit names the field when the page does not list the current unit.
+      currentName={currentOrganizationUnit?.id === current ? (currentOrganizationUnit?.name ?? null) : null}
       error={error}
       isLoading={isLoading}
       limit={limit}

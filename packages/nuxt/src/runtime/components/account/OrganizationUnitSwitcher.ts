@@ -133,6 +133,11 @@ const OrganizationUnitSwitcher: Component = defineComponent({
           class: withVendorCSSClassPrefix('organization-unit-switcher--styled'),
           className: props.className,
           current: current.value,
+          // The session's unit names the field when the page does not list the current unit.
+          currentName:
+            currentOrganizationUnit?.value?.id === current.value
+              ? (currentOrganizationUnit?.value?.name ?? null)
+              : null,
           error: error.value,
           isLoading: isLoading.value,
           limit: props.limit,
