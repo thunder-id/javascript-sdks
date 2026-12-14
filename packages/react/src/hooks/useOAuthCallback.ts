@@ -72,6 +72,7 @@ export interface OAuthCallbackPayload {
   inputs: {
     code: string;
     nonce?: string;
+    state?: string;
   };
 }
 
@@ -170,6 +171,7 @@ export function useOAuthCallback({
           inputs: {
             code,
             ...(nonce && {nonce}),
+            ...(state && {state}),
           },
         };
 
