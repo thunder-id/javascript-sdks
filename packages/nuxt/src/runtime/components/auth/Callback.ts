@@ -131,9 +131,10 @@ const Callback: Component = defineComponent({
           throw new Error('Missing OAuth authorization code');
         }
 
-        // 7. Forward the code (and optional nonce) to the originating route.
+        // 7. Forward the code, state and optional nonce to the originating route.
         const params: URLSearchParams = new URLSearchParams();
         params.set('code', code);
+        params.set('state', state);
         if (nonce) {
           params.set('nonce', nonce);
         }
