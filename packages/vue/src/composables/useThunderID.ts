@@ -54,15 +54,23 @@ const useThunderID = (): ThunderIDContext => {
 
   const meta: Ref<FlowMetadataResponse | null> = flowMetaContext?.meta ?? ref(null);
 
-  return {
-    ...(context as ThunderIDContext),
-    meta: meta as Readonly<Ref<FlowMetadataResponse | null>>,
-    resolveFlowTemplateLiterals: (text: string | undefined): string =>
-      resolveFlowTemplateLiterals(text, {
-        meta: meta.value,
-        t: i18nContext?.t ?? ((key: string): string => key),
-      }),
-  };
+  // Copied with its property descriptors, so a getter such as `preferences` keeps reading the
+  // provider's current value instead of the one it had when this composable ran.
+  return Object.defineProperties(
+    {},
+    {
+      ...Object.getOwnPropertyDescriptors(context as ThunderIDContext),
+      meta: {enumerable: true, value: meta as Readonly<Ref<FlowMetadataResponse | null>>},
+      resolveFlowTemplateLiterals: {
+        enumerable: true,
+        value: (text: string | undefined): string =>
+          resolveFlowTemplateLiterals(text, {
+            meta: meta.value,
+            t: i18nContext?.t ?? ((key: string): string => key),
+          }),
+      },
+    },
+  ) as ThunderIDContext;
 };
 
 export default useThunderID;
