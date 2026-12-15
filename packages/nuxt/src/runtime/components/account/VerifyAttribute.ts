@@ -6,6 +6,7 @@ import {
   EmbeddedFlowType,
   ThunderIDRuntimeError,
   isVerifiableAttribute,
+  resolveAttributeVerificationFlowHandle,
   startCase,
   withVendorCSSClassPrefix,
   type EmbeddedSelfFlowRequest,
@@ -31,7 +32,7 @@ type VerifyAttributeProps = Readonly<{
   attribute: string;
   attributeDisplayName?: string;
   className: string;
-  flowHandle: string;
+  flowHandle?: string;
   onCancel?: () => void;
   onComplete?: (response: EmbeddedSelfFlowResponse) => void;
   onDone?: () => void;
@@ -52,7 +53,8 @@ type VerifyAttributeProps = Readonly<{
  * where no token is held. Once the server records the verification, and when the user selects Done
  * after a link is sent, it re-reads the profile through `useUser().revalidateProfile`.
  *
- * Preserves the same prop/event API as the Vue SDK's `VerifyAttribute` component. An attribute the schema
+ * Preserves the same prop/event API as the Vue SDK's `VerifyAttribute` component: it runs the flow named by
+ * `flowHandle`, else the one the server names in `GET /users/me/meta`, else the shipped one. An attribute the schema
  * does not declare as `email` or `mobile` is refused without a request, through `onError`, with
  * `VerifyAttribute-handleInitialize-RuntimeError-001`.
  *
@@ -67,7 +69,11 @@ const VerifyAttribute: Component = defineComponent({
     attribute: {required: true, type: String},
     attributeDisplayName: {default: undefined, type: String},
     className: {default: '', type: String},
-    flowHandle: {default: AttributeVerificationConstants.DEFAULT_FLOW_HANDLE, type: String},
+    /**
+     * Handle of the `SELF` flow to run. Defaults to the flow the server names in `GET /users/me/meta`
+     * (`flows.attributeVerification.handle`), or to the shipped `default-self-attribute-verification-flow`.
+     */
+    flowHandle: {default: undefined, type: String},
     onCancel: {default: undefined, type: Function as PropType<() => void>},
     onComplete: {default: undefined, type: Function as PropType<(response: EmbeddedSelfFlowResponse) => void>},
     onDone: {default: undefined, type: Function as PropType<() => void>},
@@ -79,7 +85,7 @@ const VerifyAttribute: Component = defineComponent({
     variant: {default: 'outlined', type: String as PropType<'outlined' | 'flat'>},
   },
   setup(props: VerifyAttributeProps, {slots}: SetupContext): () => VNode {
-    const {revalidateProfile, userSchema} = useUser();
+    const {revalidateProfile, selfFlows, userSchema} = useUser();
     // Start the flow on the client only; a server render would send a code that hydration sends again.
     const isMounted: Ref<boolean> = ref(false);
     onMounted(() => {
@@ -103,7 +109,7 @@ const VerifyAttribute: Component = defineComponent({
 
       return execute({
         flowType: EmbeddedFlowType.Self,
-        handle: props.flowHandle,
+        handle: resolveAttributeVerificationFlowHandle(props.flowHandle, selfFlows?.value),
         inputs: {[AttributeVerificationConstants.ATTRIBUTE_INPUT]: props.attribute},
       });
     };

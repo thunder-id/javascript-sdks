@@ -4,6 +4,7 @@
 import type {
   AttributeSchema,
   AuthClientConfig,
+  SelfFlows,
   CurrentOrganizationUnit,
   FlowMetadataResponse,
   I18nPreferences,
@@ -183,6 +184,8 @@ export interface ThunderIDSSRData {
   userProfile: UserProfile | null;
   /** User schema metadata from /users/me/meta (null when `preferences.user.fetchUserProfile` is false). */
   userSchema?: Record<string, AttributeSchema> | null;
+  /** Self-service flow handles from the same /users/me/meta response, null when it was not read. */
+  selfFlows?: SelfFlows | null;
 }
 
 /**

@@ -651,6 +651,7 @@ export {
   AttributeVerificationConstants,
   getVerifiedAttributes,
   isVerifiableAttribute,
+  resolveAttributeVerificationFlowHandle,
   type VerifiedAttribute,
   normalizeSelectOptions,
   toSelectOption,

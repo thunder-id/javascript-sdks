@@ -34,12 +34,16 @@ const workEmailSchema: UserContextProps['userSchema'] = {
 
 const mockRevalidateProfile = vi.fn() as Mock;
 
-const userContext = (userSchema: UserContextProps['userSchema']): UserContextProps =>
+const userContext = (
+  userSchema: UserContextProps['userSchema'],
+  selfFlows: UserContextProps['selfFlows'] = null,
+): UserContextProps =>
   ({
     flattenedProfile: null,
     onUpdateProfile: vi.fn(),
     profile: null,
     revalidateProfile: mockRevalidateProfile,
+    selfFlows,
     updateProfile: vi.fn(),
     userSchema,
   }) as unknown as UserContextProps;
@@ -58,9 +62,10 @@ const tree = (
   props: TestProps,
   schema: UserContextProps['userSchema'] = workEmailSchema,
   context: Partial<ThunderIDContextProps> = {},
+  selfFlows: UserContextProps['selfFlows'] = null,
 ): ReactElement => (
   <ThunderIDContext.Provider value={{...thunderIDContext, ...context}}>
-    <UserContext.Provider value={userContext(schema)}>
+    <UserContext.Provider value={userContext(schema, selfFlows)}>
       <I18nProvider>
         <ThemeProvider>
           <VerifyAttribute {...props} />
@@ -74,7 +79,8 @@ const renderVerifyAttribute = (
   props: TestProps,
   schema: UserContextProps['userSchema'] = workEmailSchema,
   context: Partial<ThunderIDContextProps> = {},
-): ReturnType<typeof render> => render(tree(props, schema, context));
+  selfFlows: UserContextProps['selfFlows'] = null,
+): ReturnType<typeof render> => render(tree(props, schema, context, selfFlows));
 
 describe('VerifyAttribute', () => {
   beforeEach(() => {
@@ -122,6 +128,45 @@ describe('VerifyAttribute', () => {
         },
       }),
     );
+  });
+
+  describe('flow handle from /users/me/meta', () => {
+    const startedHandle = (): unknown => (mockExecute.mock.calls[0][0] as {payload: {handle: string}}).payload.handle;
+
+    it('starts the flow the server names when the app names none', async () => {
+      renderVerifyAttribute(
+        {attribute: 'workEmail'},
+        workEmailSchema,
+        {},
+        {
+          attributeVerification: {handle: 'email-link-self-verification'},
+        },
+      );
+
+      await waitFor(() => expect(mockExecute).toHaveBeenCalledTimes(1));
+      expect(startedHandle()).toBe('email-link-self-verification');
+    });
+
+    it('starts the flow the app names over the one the server names', async () => {
+      renderVerifyAttribute(
+        {attribute: 'workEmail', flowHandle: 'email-link-verification'},
+        workEmailSchema,
+        {},
+        {
+          attributeVerification: {handle: 'email-link-self-verification'},
+        },
+      );
+
+      await waitFor(() => expect(mockExecute).toHaveBeenCalledTimes(1));
+      expect(startedHandle()).toBe('email-link-verification');
+    });
+
+    it('starts the shipped flow when the server names none', async () => {
+      renderVerifyAttribute({attribute: 'workEmail'}, workEmailSchema, {}, {});
+
+      await waitFor(() => expect(mockExecute).toHaveBeenCalledTimes(1));
+      expect(startedHandle()).toBe('default-self-attribute-verification-flow');
+    });
   });
 
   it('names the attribute with its schema display name', async () => {

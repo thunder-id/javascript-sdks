@@ -21,6 +21,7 @@ import {
   resolveRequestBaseUrl,
   resolveResourceEndpoint,
   AttributeSchema,
+  SelfFlows,
   SPAUtils,
   CurrentOrganizationUnit,
   SwitchOrganizationUnitOptions,
@@ -93,6 +94,7 @@ const ThunderIDProvider: FC<PropsWithChildren<ThunderIDProviderProps>> = ({
 
   const [userProfile, setUserProfile] = useState<UserProfile | null>(null);
   const [userSchema, setUserSchema] = useState<Record<string, AttributeSchema> | null>(null);
+  const [selfFlows, setSelfFlows] = useState<SelfFlows | null>(null);
   const [currentOrganizationUnit, setCurrentOrganizationUnit] = useState<CurrentOrganizationUnit | null>(null);
   const {currentProject, setCurrentProject}: CurrentProjectState = useCurrentProjectState(getVendorPrefix(vendor));
   // The base the SDK's API requests are built on. In backend mode it's the backend's proxy.
@@ -180,12 +182,15 @@ const ThunderIDProvider: FC<PropsWithChildren<ThunderIDProviderProps>> = ({
           } else {
             setUserSchema(null);
           }
+          setSelfFlows(metaRes?.flows ?? null);
         } catch (err) {
           setUserSchema(null);
+          setSelfFlows(null);
           logger.warn('Failed to fetch user schema metadata from /users/me/meta:', err);
         }
       } else {
         setUserSchema(null);
+        setSelfFlows(null);
       }
 
       setUser(profileData);
@@ -702,6 +707,7 @@ const ThunderIDProvider: FC<PropsWithChildren<ThunderIDProviderProps>> = ({
               <UserProvider
                 profile={userProfile!}
                 userSchema={userSchema}
+                selfFlows={selfFlows}
                 onUpdateProfile={handleProfileUpdate}
                 revalidateProfile={revalidateProfile}
               >

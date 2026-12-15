@@ -1,7 +1,7 @@
 // Copyright 2025 The ThunderID Authors
 // SPDX-License-Identifier: Apache-2.0
 
-import {AttributeVerificationConstants, deepMerge, withVendorCSSClassPrefix} from '@thunderid/browser';
+import {deepMerge, withVendorCSSClassPrefix} from '@thunderid/browser';
 import {BaseUserProfile, type BaseUserProfileVerificationSlotProps, useI18n} from '@thunderid/vue';
 import {type Component, type PropType, type Ref, type SetupContext, type VNode, defineComponent, h, ref} from 'vue';
 import VerifyAttribute from './VerifyAttribute';
@@ -31,8 +31,12 @@ const UserProfile: Component = defineComponent({
     hideFields: {default: () => [], type: Array as PropType<string[]>},
     showFields: {default: () => [], type: Array as PropType<string[]>},
     title: {default: 'Profile', type: String},
-    /** Handle of the `SELF` flow that verifies an attribute. */
-    verificationFlowHandle: {default: AttributeVerificationConstants.DEFAULT_FLOW_HANDLE, type: String},
+    /**
+     * Handle of the `SELF` flow that verifies an attribute. Defaults to the flow the server names in
+     * `GET /users/me/meta` (`flows.attributeVerification.handle`), or to the shipped
+     * `default-self-attribute-verification-flow`.
+     */
+    verificationFlowHandle: {default: undefined, type: String},
   },
   setup(
     props: Readonly<{
@@ -42,7 +46,7 @@ const UserProfile: Component = defineComponent({
       hideFields: string[];
       showFields: string[];
       title: string;
-      verificationFlowHandle: string;
+      verificationFlowHandle?: string;
     }>,
     {slots}: SetupContext,
   ): () => VNode {

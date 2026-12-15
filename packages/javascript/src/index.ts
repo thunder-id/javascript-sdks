@@ -27,7 +27,7 @@ export {default as getUserInfo} from './api/auth/getUserInfo';
 export {default as getUsersMe} from './api/account/getUsersMe';
 export type {GetUsersMeConfig} from './api/account/getUsersMe';
 export {default as getUsersMeMeta} from './api/account/getUsersMeMeta';
-export type {GetUsersMeMetaConfig, UsersMeMetaResponse, AttributeSchema} from './api/account/getUsersMeMeta';
+export type {GetUsersMeMetaConfig, UsersMeMetaResponse, AttributeSchema, SelfFlows} from './api/account/getUsersMeMeta';
 export {default as getAccessibleOrganizationUnits} from './api/account/getAccessibleOrganizationUnits';
 export type {GetAccessibleOrganizationUnitsConfig} from './api/account/getAccessibleOrganizationUnits';
 export {default as getMeSessions} from './api/account/getMeSessions';
@@ -1174,6 +1174,7 @@ export {
 } from './utils/getAdminResettableCredentials';
 export {default as isAdminVerifiableAttribute, hasAdminVerificationStatus} from './utils/isAdminVerifiableAttribute';
 export {default as isVerifiableAttribute} from './utils/isVerifiableAttribute';
+export {default as resolveAttributeVerificationFlowHandle} from './utils/resolveAttributeVerificationFlowHandle';
 export {default as getRedirectBasedSignUpUrl} from './utils/getRedirectBasedSignUpUrl';
 export {default as getConsentModifiedKey, CONSENT_MODIFIED_KEY_PREFIX} from './utils/getConsentModifiedKey';
 export {default as getConsentModifiedValues} from './utils/getConsentModifiedValues';
