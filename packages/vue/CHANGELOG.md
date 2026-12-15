@@ -1,3 +1,12 @@
+## 1.33.1
+
+### 🐛 Bug Fixes
+
+- Follow a redirect when an invite link resumes at a federated sign-in by @KaveeshaPiumini in
+  https://github.com/thunder-id/javascript-sdks/pull/222
+
+**Full Changelog**: https://github.com/thunder-id/javascript-sdks/compare/vue/v1.33.0...vue/v1.33.1
+
 ## 1.33.0
 
 ### 🚀 Features

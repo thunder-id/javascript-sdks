@@ -1,3 +1,9 @@
+## 1.31.2
+
+No changes to this SDK since nuxt/v1.31.1.
+
+**Full Changelog**: https://github.com/thunder-id/javascript-sdks/compare/nuxt/v1.31.1...nuxt/v1.31.2
+
 ## 1.31.1
 
 ### 🐛 Bug Fixes
