@@ -2,7 +2,6 @@
 // SPDX-License-Identifier: Apache-2.0
 
 import {
-  AttributeVerificationConstants,
   Preferences,
   ThunderIDError,
   User,
@@ -40,7 +39,7 @@ type UserProfileProps = Readonly<{
   showAvatar: boolean;
   showFields: string[];
   title: string;
-  verificationFlowHandle: string;
+  verificationFlowHandle?: string;
 }>;
 
 const UserProfile: Component = defineComponent({
@@ -77,8 +76,12 @@ const UserProfile: Component = defineComponent({
     showFields: {default: () => [], type: Array as PropType<string[]>},
     /** Card header title. */
     title: {default: 'Profile', type: String},
-    /** Handle of the `SELF` flow that verifies an attribute. */
-    verificationFlowHandle: {default: AttributeVerificationConstants.DEFAULT_FLOW_HANDLE, type: String},
+    /**
+     * Handle of the `SELF` flow that verifies an attribute. Defaults to the flow the server names in
+     * `GET /users/me/meta` (`flows.attributeVerification.handle`), or to the shipped
+     * `default-self-attribute-verification-flow`.
+     */
+    verificationFlowHandle: {default: undefined, type: String},
   },
   setup(props: UserProfileProps, {slots}: SetupContext): () => VNode {
     const {baseUrl, endpoints, instanceId, preferences: contextPreferences} = useThunderID();

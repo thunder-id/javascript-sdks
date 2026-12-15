@@ -1,11 +1,13 @@
 // Copyright 2026 The ThunderID Authors
 // SPDX-License-Identifier: Apache-2.0
 
+import {SelfFlows} from '@thunderid/node';
 import {ReactElement} from 'react';
 import {describe, expect, it, Mock, vi} from 'vitest';
 
 const BaseVerifyAttribute: () => null = () => null;
 const revalidateProfile: Mock = vi.fn().mockResolvedValue(undefined);
+const user: {selfFlows: SelfFlows | null} = {selfFlows: null};
 
 vi.mock('react', async (importOriginal: () => Promise<Record<string, unknown>>) => ({
   ...(await importOriginal()),
@@ -15,7 +17,7 @@ vi.mock('react', async (importOriginal: () => Promise<Record<string, unknown>>) 
 
 vi.mock('@thunderid/react', () => ({
   BaseVerifyAttribute,
-  useUser: () => ({revalidateProfile, userSchema: {email: {type: 'email'}}}),
+  useUser: () => ({revalidateProfile, selfFlows: user.selfFlows, userSchema: {email: {type: 'email'}}}),
 }));
 
 vi.mock('../../../../contexts/ThunderID/useThunderID', () => ({
@@ -40,6 +42,42 @@ describe('VerifyAttribute', () => {
       code: 'VerifyAttribute-handleInitialize-RuntimeError-001',
     });
     expect(executeSelfFlowAction).not.toHaveBeenCalled();
+  });
+});
+
+describe('VerifyAttribute flow handle', () => {
+  const startedHandle = async (props: Record<string, unknown>): Promise<unknown> => {
+    executeSelfFlowAction.mockReset().mockResolvedValue({
+      data: {executionId: 'exec-1', flowStatus: 'INCOMPLETE'},
+      success: true,
+    });
+    const element: ReactElement<Record<string, (...args: unknown[]) => Promise<unknown>>> = VerifyAttribute({
+      attribute: 'email',
+      ...props,
+    }) as ReactElement<Record<string, (...args: unknown[]) => Promise<unknown>>>;
+
+    await element.props['onInitialize']();
+
+    expect(executeSelfFlowAction).toHaveBeenCalledTimes(1);
+    return (executeSelfFlowAction.mock.calls[0][0] as {handle: string}).handle;
+  };
+
+  it('starts the flow the server names in /users/me/meta when the app names none', async () => {
+    user.selfFlows = {attributeVerification: {handle: 'email-link-self-verification'}};
+
+    expect(await startedHandle({})).toBe('email-link-self-verification');
+  });
+
+  it('starts the flow the app names over the one the server names', async () => {
+    user.selfFlows = {attributeVerification: {handle: 'email-link-self-verification'}};
+
+    expect(await startedHandle({flowHandle: 'email-link-verification'})).toBe('email-link-verification');
+  });
+
+  it('starts the shipped flow when the server names none', async () => {
+    user.selfFlows = null;
+
+    expect(await startedHandle({})).toBe('default-self-attribute-verification-flow');
   });
 });
 

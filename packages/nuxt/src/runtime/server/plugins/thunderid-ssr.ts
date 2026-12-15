@@ -2,7 +2,7 @@
 // SPDX-License-Identifier: Apache-2.0
 
 import {CategorizedStorage, SessionCookie, VendorConstants, getSessionStorage, getStorageScope} from '@thunderid/node';
-import type {FlowMetadataResponse, StorageConfig} from '@thunderid/node';
+import type {FlowMetadataResponse, StorageConfig, UsersMeMetaResponse} from '@thunderid/node';
 import {getRequestURL, type H3Event} from 'h3';
 import {defineNitroPlugin} from 'nitropack/runtime';
 import NuxtAPIRoutes from '../../constants/NuxtAPIRoutes';
@@ -204,15 +204,15 @@ export default defineNitroPlugin((nitro: {hooks: {hook: Function}}) => {
     // ── 4. Parallel SSR data fetches (gated by preferences) ───────────────
     const shouldFetchProfile: boolean = prefs?.user?.fetchUserProfile !== false;
 
-    const [userResult, userProfileResult, userSchemaResult] = await Promise.allSettled([
+    const [userResult, userProfileResult, userMetaResult] = await Promise.allSettled([
       // Always fetch the basic user object (needed for ThunderIDAuthState.user)
       client.getUser(session.sessionId),
 
       // User profile (flattened)
       shouldFetchProfile ? client.getUserProfile(session.sessionId) : Promise.resolve(null),
 
-      // User schema metadata from /users/me/meta
-      shouldFetchProfile ? client.getUserSchema(session.sessionId) : Promise.resolve(null),
+      // User schema metadata and self-service flow handles from /users/me/meta
+      shouldFetchProfile ? client.getUserMeta(session.sessionId) : Promise.resolve(null),
     ]);
 
     if (userResult.status === 'rejected') {
@@ -221,9 +221,10 @@ export default defineNitroPlugin((nitro: {hooks: {hook: Function}}) => {
     if (userProfileResult.status === 'rejected') {
       log.warn('Failed to fetch user profile:', userProfileResult.reason);
     }
-    if (userSchemaResult.status === 'rejected') {
-      log.warn('Failed to fetch user schema:', userSchemaResult.reason);
+    if (userMetaResult.status === 'rejected') {
+      log.warn('Failed to fetch user schema:', userMetaResult.reason);
     }
+    const userMeta: UsersMeMetaResponse | null = userMetaResult.status === 'fulfilled' ? userMetaResult.value : null;
 
     // The organization unit the session was issued for, read from the ID token claims, for display.
     let organizationUnit: ThunderIDSSRData['organizationUnit'] = null;
@@ -242,7 +243,8 @@ export default defineNitroPlugin((nitro: {hooks: {hook: Function}}) => {
       session,
       user: userResult.status === 'fulfilled' ? userResult.value : null,
       userProfile: userProfileResult.status === 'fulfilled' ? userProfileResult.value : null,
-      userSchema: userSchemaResult.status === 'fulfilled' ? userSchemaResult.value : null,
+      selfFlows: userMeta?.flows ?? null,
+      userSchema: userMeta?.schema ?? null,
     };
 
     const eventContext: Record<string, unknown> = event.context;

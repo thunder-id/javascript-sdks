@@ -1,13 +1,7 @@
 // Copyright 2025-2026 The ThunderID Authors
 // SPDX-License-Identifier: Apache-2.0
 
-import {
-  AttributeVerificationConstants,
-  ThunderIDError,
-  User,
-  deepMerge,
-  resolveResourceEndpoint,
-} from '@thunderid/browser';
+import {ThunderIDError, User, deepMerge, resolveResourceEndpoint} from '@thunderid/browser';
 import {FC, ReactElement, ReactNode, useState} from 'react';
 // eslint-disable-next-line import/no-named-as-default
 import BaseUserProfile, {BaseUserProfileProps, BaseUserProfileVerificationRenderProps} from './BaseUserProfile';
@@ -23,8 +17,9 @@ import VerifyAttribute from '../VerifyAttribute/VerifyAttribute';
  */
 export type UserProfileProps = Omit<BaseUserProfileProps, 'user' | 'profile' | 'flattenedProfile'> & {
   /**
-   * Handle of the `SELF` flow that verifies an attribute. Defaults to the server's shipped
-   * `default-self-attribute-verification-flow`.
+   * Handle of the `SELF` flow that verifies an attribute. Defaults to the flow the server names in
+   * `GET /users/me/meta` (`flows.attributeVerification.handle`), or to the server's shipped
+   * `default-self-attribute-verification-flow` when it names none.
    */
   verificationFlowHandle?: string;
 };
@@ -65,7 +60,7 @@ export type UserProfileProps = Omit<BaseUserProfileProps, 'user' | 'profile' | '
 const UserProfile: FC<UserProfileProps> = ({
   preferences,
   editable = true,
-  verificationFlowHandle = AttributeVerificationConstants.DEFAULT_FLOW_HANDLE,
+  verificationFlowHandle = undefined,
   ...rest
 }: UserProfileProps): ReactElement => {
   const {baseUrl, endpoints, instanceId, preferences: contextPreferences} = useThunderID();

@@ -3,6 +3,7 @@
 
 /* eslint-disable @typescript-eslint/typedef, @typescript-eslint/no-explicit-any, @typescript-eslint/explicit-function-return-type */
 
+import type {SelfFlows} from '@thunderid/browser';
 import {describe, expect, it, vi} from 'vitest';
 import {effectScope, ref} from 'vue';
 
@@ -10,6 +11,7 @@ const BaseVerifyAttribute = {name: 'BaseVerifyAttribute'};
 const BaseUserProfile = {name: 'BaseUserProfile'};
 const revalidateProfile = vi.fn().mockResolvedValue(undefined);
 const updateProfile = vi.fn();
+const selfFlows = ref<SelfFlows | null>(null);
 
 vi.mock('@thunderid/vue', () => ({
   BaseUserProfile,
@@ -22,6 +24,7 @@ vi.mock('#imports', () => ({
     flattenedProfile: ref(null),
     profile: ref(null),
     revalidateProfile,
+    selfFlows,
     updateProfile,
     userSchema: ref({email: {type: 'email'}}),
   }),
@@ -68,6 +71,42 @@ describe('VerifyAttribute server render', () => {
 
     expect(node.props.isInitialized).toBe(false);
     scope.stop();
+  });
+});
+
+describe('VerifyAttribute flow handle', () => {
+  const startedHandle = async (props: Record<string, unknown>): Promise<unknown> => {
+    const fetch = vi.fn().mockResolvedValue({executionId: 'exec-1', flowStatus: 'INCOMPLETE'});
+    (globalThis as any).$fetch = fetch;
+    const {node, scope} = renderSetup(
+      VerifyAttribute,
+      {attribute: 'email', className: '', showSubtitle: true, showTitle: true, ...props},
+      {},
+    );
+
+    await node.props.onInitialize();
+    scope.stop();
+
+    expect(fetch).toHaveBeenCalledTimes(1);
+    return (fetch.mock.calls[0][1] as {body: {handle: string}}).body.handle;
+  };
+
+  it('starts the flow the server names in /users/me/meta when the app names none', async () => {
+    selfFlows.value = {attributeVerification: {handle: 'email-link-self-verification'}};
+
+    expect(await startedHandle({})).toBe('email-link-self-verification');
+  });
+
+  it('starts the flow the app names over the one the server names', async () => {
+    selfFlows.value = {attributeVerification: {handle: 'email-link-self-verification'}};
+
+    expect(await startedHandle({flowHandle: 'email-link-verification'})).toBe('email-link-verification');
+  });
+
+  it('starts the shipped flow when the server names none', async () => {
+    selfFlows.value = null;
+
+    expect(await startedHandle({})).toBe('default-self-attribute-verification-flow');
   });
 });
 

@@ -11,6 +11,7 @@ import {VendorConstants} from '@thunderid/node';
 import type {
   AttributeSchema,
   CurrentOrganizationUnit,
+  SelfFlows,
   FlowMetadataResponse,
   SwitchOrganizationUnitOptions,
   User,
@@ -26,8 +27,14 @@ import bffRequestHeaders from '../constants/bffRequestHeaders';
 import NuxtAPIRoutes from '../constants/NuxtAPIRoutes';
 import type {ThunderIDAuthState, ThunderIDNuxtConfig, ThunderIDSSRData} from '../types';
 import fetchManagementFromServer from '../utils/fetchManagementFromServer';
+import {
+  getAuthStateKey,
+  getFlowMetaStateKey,
+  getSelfFlowsStateKey,
+  getUserProfileStateKey,
+  getUserSchemaStateKey,
+} from '../utils/stateKeys';
 import switchOrganizationUnitOnServer from '../utils/switchOrganizationUnitOnServer';
-import {getAuthStateKey, getFlowMetaStateKey, getUserProfileStateKey, getUserSchemaStateKey} from '../utils/stateKeys';
 import type {NuxtApp} from '#app';
 import {defineNuxtPlugin, useState, useRequestEvent, useRuntimeConfig, navigateTo, refreshNuxtData} from '#app';
 
@@ -114,6 +121,7 @@ export default defineNuxtPlugin((nuxtApp: NuxtApp) => {
     getUserSchemaStateKey(vendor),
     () => null,
   );
+  const selfFlowsState: Ref<SelfFlows | null> = useState<SelfFlows | null>(getSelfFlowsStateKey(vendor), () => null);
   // Seeded from `event.context[vendor].flowMeta` (written unconditionally by the thunderid-ssr
   // Nitro plugin, regardless of sign-in state) so `FlowMetaProvider` can skip its own initial
   // client-side fetch — see `runtime/components/ThunderIDRoot.ts`.
@@ -143,6 +151,7 @@ export default defineNuxtPlugin((nuxtApp: NuxtApp) => {
       };
       userProfileState.value = ssr.userProfile;
       userSchemaState.value = ssr.userSchema ?? null;
+      selfFlowsState.value = ssr.selfFlows ?? null;
     } else {
       // Backwards-compat: fall back to the legacy context shape (pre-Step-2 plugin).
       const ssrContext: {isSignedIn?: boolean; session?: {sub?: string}} | undefined = (

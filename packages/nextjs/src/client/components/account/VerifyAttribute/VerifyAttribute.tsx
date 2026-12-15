@@ -11,6 +11,7 @@ import {
   ThunderIDAPIError,
   ThunderIDRuntimeError,
   isVerifiableAttribute,
+  resolveAttributeVerificationFlowHandle,
   startCase,
 } from '@thunderid/node';
 import {BaseVerifyAttribute, BaseVerifyAttributeProps, useUser} from '@thunderid/react';
@@ -33,8 +34,9 @@ export type VerifyAttributeProps = Omit<BaseVerifyAttributeProps, 'onInitialize'
    */
   attribute: string;
   /**
-   * Handle of the `SELF` flow to run. Defaults to the server's shipped
-   * `default-self-attribute-verification-flow`.
+   * Handle of the `SELF` flow to run. Defaults to the flow the server names in `GET /users/me/meta`
+   * (`flows.attributeVerification.handle`), or to the server's shipped `default-self-attribute-verification-flow`
+   * when it names none.
    */
   flowHandle?: string;
 };
@@ -58,7 +60,8 @@ const execute = async (payload: EmbeddedSelfFlowRequest): Promise<EmbeddedSelfFl
 
 /**
  * VerifyAttribute verifies one of the signed-in user's attributes, such as their email address, by
- * running a self attribute verification flow named by `flowHandle`.
+ * running a self attribute verification flow: the one named by `flowHandle`, else the one the server names
+ * in `GET /users/me/meta`, else the shipped one.
  *
  * This is the Next.js-specific implementation: it renders `BaseVerifyAttribute` from
  * `@thunderid/react`, but runs every step through `executeSelfFlowAction` (a server action that
@@ -77,13 +80,13 @@ const execute = async (payload: EmbeddedSelfFlowRequest): Promise<EmbeddedSelfFl
 const VerifyAttribute: FC<VerifyAttributeProps> = ({
   attribute,
   attributeDisplayName,
-  flowHandle = AttributeVerificationConstants.DEFAULT_FLOW_HANDLE,
+  flowHandle,
   onComplete,
   onDone,
   ...rest
 }: VerifyAttributeProps): ReactElement => {
   const {isLoading} = useThunderID();
-  const {revalidateProfile, userSchema} = useUser();
+  const {revalidateProfile, selfFlows, userSchema} = useUser();
 
   // Re-reads the profile so the recorded verification shows; a failure leaves it stale, not broken.
   const refreshProfile = useCallback(async (): Promise<void> => {
@@ -108,10 +111,10 @@ const VerifyAttribute: FC<VerifyAttributeProps> = ({
 
     return execute({
       flowType: EmbeddedFlowType.Self,
-      handle: flowHandle,
+      handle: resolveAttributeVerificationFlowHandle(flowHandle, selfFlows),
       inputs: {[AttributeVerificationConstants.ATTRIBUTE_INPUT]: attribute},
     });
-  }, [attribute, flowHandle, userSchema]);
+  }, [attribute, flowHandle, selfFlows, userSchema]);
 
   return (
     <BaseVerifyAttribute

@@ -34,7 +34,10 @@ const userSchema: Record<string, AttributeSchema> = {
 const attributes: Record<string, unknown> = {email: 'alex@example.com', given_name: 'Alex'};
 const profile: User = {attributes, id: 'user-1', ...attributes, verifiedAttributes: {}};
 
-const renderUserProfile = (props: UserProfileProps = {}): ReturnType<typeof render> =>
+const renderUserProfile = (
+  props: UserProfileProps = {},
+  selfFlows: UserContextProps['selfFlows'] = null,
+): ReturnType<typeof render> =>
   render(
     <ThunderIDContext.Provider value={thunderIDContext}>
       <UserContext.Provider
@@ -44,6 +47,7 @@ const renderUserProfile = (props: UserProfileProps = {}): ReturnType<typeof rend
             onUpdateProfile: vi.fn(),
             profile,
             revalidateProfile: mockRevalidateProfile,
+            selfFlows,
             updateProfile: vi.fn(),
             userSchema,
           } as unknown as UserContextProps
@@ -104,6 +108,35 @@ describe('UserProfile verification', () => {
 
   it('starts the flow the app names by verificationFlowHandle', async () => {
     renderUserProfile({verificationFlowHandle: 'email-link-verification'});
+
+    fireEvent.click(within(row('Email')).getByText('Verify'));
+
+    await waitFor(() => expect(mockExecute).toHaveBeenCalledTimes(1));
+    expect(mockExecute).toHaveBeenCalledWith(
+      expect.objectContaining({
+        payload: {flowType: 'SELF', handle: 'email-link-verification', inputs: {attribute: 'email'}},
+      }),
+    );
+  });
+
+  it('starts the flow the server names in /users/me/meta when the app names none', async () => {
+    renderUserProfile({}, {attributeVerification: {handle: 'email-link-self-verification'}});
+
+    fireEvent.click(within(row('Email')).getByText('Verify'));
+
+    await waitFor(() => expect(mockExecute).toHaveBeenCalledTimes(1));
+    expect(mockExecute).toHaveBeenCalledWith(
+      expect.objectContaining({
+        payload: {flowType: 'SELF', handle: 'email-link-self-verification', inputs: {attribute: 'email'}},
+      }),
+    );
+  });
+
+  it('starts the flow the app names by verificationFlowHandle over the one the server names', async () => {
+    renderUserProfile(
+      {verificationFlowHandle: 'email-link-verification'},
+      {attributeVerification: {handle: 'email-link-self-verification'}},
+    );
 
     fireEvent.click(within(row('Email')).getByText('Verify'));
 

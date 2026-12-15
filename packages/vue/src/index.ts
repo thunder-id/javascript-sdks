@@ -444,6 +444,7 @@ export {
   AttributeVerificationConstants,
   getVerifiedAttributes,
   isVerifiableAttribute,
+  resolveAttributeVerificationFlowHandle,
   type VerifiedAttribute,
   type ComponentRenderContext,
   type ComponentsExtensions,

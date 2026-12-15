@@ -2,12 +2,25 @@
 // SPDX-License-Identifier: Apache-2.0
 
 import {generateFlattenedUserProfile} from '@thunderid/browser';
-import type {AttributeSchema, FlowMetadataResponse, UpdateMeProfileConfig, User, UserProfile} from '@thunderid/node';
+import type {
+  AttributeSchema,
+  FlowMetadataResponse,
+  SelfFlows,
+  UpdateMeProfileConfig,
+  User,
+  UserProfile,
+} from '@thunderid/node';
 import {FlowMetaProvider, FlowProvider, I18nProvider, ThemeProvider, UserProvider} from '@thunderid/vue';
 import {defineComponent, h, type Component, type Ref, type SetupContext, type VNode} from 'vue';
 import NuxtAPIRoutes from '../constants/NuxtAPIRoutes';
 import type {ThunderIDAuthState, ThunderIDNuxtConfig} from '../types';
-import {getAuthStateKey, getFlowMetaStateKey, getUserProfileStateKey, getUserSchemaStateKey} from '../utils/stateKeys';
+import {
+  getAuthStateKey,
+  getFlowMetaStateKey,
+  getSelfFlowsStateKey,
+  getUserProfileStateKey,
+  getUserSchemaStateKey,
+} from '../utils/stateKeys';
 import {useState, useRuntimeConfig} from '#imports';
 
 /**
@@ -38,6 +51,12 @@ import {useState, useRuntimeConfig} from '#imports';
  * </template>
  * ```
  */
+/** Body of `NuxtAPIRoutes.USER_PROFILE`: the profile with the `/users/me/meta` schema and flow handles. */
+type ProfileResponse = UserProfile & {
+  selfFlows?: SelfFlows | null;
+  userSchema?: Record<string, AttributeSchema> | null;
+};
+
 const ThunderIDRoot: Component = defineComponent({
   name: 'ThunderIDRoot',
   setup(_props: Record<string, unknown>, {slots}: SetupContext): () => VNode {
@@ -60,6 +79,7 @@ const ThunderIDRoot: Component = defineComponent({
       string,
       AttributeSchema
     > | null>(getUserSchemaStateKey(vendor));
+    const selfFlowsState: Ref<SelfFlows | null> = useState<SelfFlows | null>(getSelfFlowsStateKey(vendor), () => null);
     // Used by onUpdateProfile to keep the top-level auth user claim in sync.
     const authState: Ref<ThunderIDAuthState> = useState<ThunderIDAuthState>(getAuthStateKey(vendor));
     const flowMetaState: Ref<FlowMetadataResponse | null> = useState<FlowMetadataResponse | null>(
@@ -130,17 +150,17 @@ const ThunderIDRoot: Component = defineComponent({
     };
 
     /**
-     * Re-fetch the full user profile (and its attribute schema) from `NuxtAPIRoutes.USER_PROFILE`.
+     * Re-fetch the full user profile (with its attribute schema and self-service flow handles) from
+     * `NuxtAPIRoutes.USER_PROFILE`.
      */
     const revalidateProfile = async (): Promise<void> => {
       try {
-        const res: (UserProfile & {userSchema?: Record<string, AttributeSchema> | null}) | null = await $fetch<
-          UserProfile & {userSchema?: Record<string, AttributeSchema> | null}
-        >(NuxtAPIRoutes.USER_PROFILE);
+        const res: ProfileResponse | null = await $fetch<ProfileResponse>(NuxtAPIRoutes.USER_PROFILE);
         if (res) {
-          const {userSchema: fetchedSchema, ...profile} = res;
+          const {selfFlows: fetchedFlowHandles, userSchema: fetchedSchema, ...profile} = res;
           userProfileState.value = profile as UserProfile;
           userSchemaState.value = fetchedSchema ?? null;
+          selfFlowsState.value = fetchedFlowHandles ?? null;
         }
       } catch {
         // Non-fatal — profile stays stale until the next navigation.
@@ -196,6 +216,7 @@ const ThunderIDRoot: Component = defineComponent({
                                 onUpdateProfile: shouldFetchProfile ? onUpdateProfile : undefined,
                                 profile: shouldFetchProfile ? userProfileState.value : null,
                                 revalidateProfile: shouldFetchProfile ? revalidateProfile : undefined,
+                                selfFlows: shouldFetchProfile ? selfFlowsState.value : null,
                                 updateProfile: shouldFetchProfile ? updateProfile : undefined,
                                 userSchema: shouldFetchProfile ? userSchemaState.value : null,
                               },

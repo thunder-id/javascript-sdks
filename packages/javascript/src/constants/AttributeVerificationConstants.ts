@@ -28,7 +28,8 @@ const AttributeVerificationConstants: {
    */
   CHANNEL_KEY: 'channel',
   /**
-   * Handle of the self attribute verification flow the server ships, used unless the app names another.
+   * Handle of the self attribute verification flow the server ships, used when neither the app nor
+   * `GET /users/me/meta` names another.
    */
   DEFAULT_FLOW_HANDLE: 'default-self-attribute-verification-flow',
   /**

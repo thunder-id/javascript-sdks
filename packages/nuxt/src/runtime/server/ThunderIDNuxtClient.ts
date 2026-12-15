@@ -24,6 +24,7 @@ import {
   type TokenResponse,
   type User,
   type UserProfile,
+  type UsersMeMetaResponse,
   type UpdateMeProfileConfig,
   type ExtendedAuthorizeRequestUrlParams,
   type SignUpOptions,
@@ -330,18 +331,26 @@ class ThunderIDNuxtClient extends ThunderIDNodeClient<ThunderIDNuxtClientConfig>
   }
 
   async getUserSchema(sessionId?: string): Promise<Record<string, AttributeSchema> | null> {
+    return (await this.getUserMeta(sessionId))?.schema ?? null;
+  }
+
+  /**
+   * Reads `GET /users/me/meta` for the session: the user type schema and the self-service flow handles.
+   *
+   * @param sessionId - The session to read it for.
+   * @returns The response; a failed request rejects.
+   */
+  async getUserMeta(sessionId?: string): Promise<UsersMeMetaResponse> {
     const configData: AuthClientConfig<ThunderIDNuxtConfig> = await this.getStorageManager().getConfigData();
     const baseUrl: string | undefined = configData?.baseUrl;
 
-    const metaRes = await getUsersMeMeta({
+    return getUsersMeMeta({
       baseUrl,
       url: resolveResourceEndpoint('usersMeMeta', configData),
       headers: {
         Authorization: `Bearer ${await this.getAccessToken(sessionId)}`,
       },
     });
-
-    return metaRes?.schema ?? null;
   }
 
   public override getStorageManager(): any {

@@ -1,7 +1,7 @@
 // Copyright 2026 The ThunderID Authors
 // SPDX-License-Identifier: Apache-2.0
 
-import {AttributeSchema, User, getDefaultI18nBundles, substituteTranslationParams} from '@thunderid/browser';
+import {AttributeSchema, SelfFlows, User, getDefaultI18nBundles, substituteTranslationParams} from '@thunderid/browser';
 import {DOMWrapper, VueWrapper, config, flushPromises, mount} from '@vue/test-utils';
 import {Mock, beforeEach, describe, expect, it, vi} from 'vitest';
 import {type PropType, type Ref, type VNode, defineComponent, h, ref} from 'vue';
@@ -510,7 +510,11 @@ describe('BaseUserProfile verification', () => {
 });
 
 describe('UserProfile verification', () => {
-  const mountUserProfile = (props: Record<string, unknown> = {}, slots: Record<string, unknown> = {}): VueWrapper =>
+  const mountUserProfile = (
+    props: Record<string, unknown> = {},
+    slots: Record<string, unknown> = {},
+    selfFlows: SelfFlows | null = null,
+  ): VueWrapper =>
     mount(UserProfile, {
       global: {
         provide: {
@@ -528,6 +532,7 @@ describe('UserProfile verification', () => {
             onUpdateProfile: vi.fn(),
             profile: ref({flattenedProfile: unverifiedProfile, profile: unverifiedProfile}),
             revalidateProfile: vi.fn().mockResolvedValue(undefined),
+            selfFlows: ref(selfFlows),
             updateProfile: vi.fn(),
             userSchema: ref(userSchema),
           } as unknown as UserContextValue,
@@ -549,6 +554,40 @@ describe('UserProfile verification', () => {
     await settle();
 
     expect(mockExecute).toHaveBeenCalledTimes(1);
+    expect(mockExecute).toHaveBeenCalledWith(
+      expect.objectContaining({
+        payload: {flowType: 'SELF', handle: 'email-link-verification', inputs: {attribute: 'email'}},
+      }),
+    );
+  });
+
+  it('verifies the email through the flow the server names in /users/me/meta when the app names none', async () => {
+    const wrapper: VueWrapper = mountUserProfile(
+      {},
+      {},
+      {attributeVerification: {handle: 'email-link-self-verification'}},
+    );
+
+    await buttonIn(row(wrapper, 'Email'), 'Verify')!.trigger('click');
+    await settle();
+
+    expect(mockExecute).toHaveBeenCalledWith(
+      expect.objectContaining({
+        payload: {flowType: 'SELF', handle: 'email-link-self-verification', inputs: {attribute: 'email'}},
+      }),
+    );
+  });
+
+  it('verifies the email through the flow the app names over the one the server names', async () => {
+    const wrapper: VueWrapper = mountUserProfile(
+      {verificationFlowHandle: 'email-link-verification'},
+      {},
+      {attributeVerification: {handle: 'email-link-self-verification'}},
+    );
+
+    await buttonIn(row(wrapper, 'Email'), 'Verify')!.trigger('click');
+    await settle();
+
     expect(mockExecute).toHaveBeenCalledWith(
       expect.objectContaining({
         payload: {flowType: 'SELF', handle: 'email-link-verification', inputs: {attribute: 'email'}},
