@@ -439,6 +439,7 @@ const BaseAcceptInvite: FC<BaseAcceptInviteProps> = ({
         setFormValues({});
         setFormErrors({});
         setTouchedFields({});
+        setIsValidatingToken(false);
       }
     },
     onProcessingStart: () => {
@@ -718,6 +719,7 @@ const BaseAcceptInvite: FC<BaseAcceptInviteProps> = ({
     tokenValidationAttemptedRef.current = true;
 
     (async (): Promise<void> => {
+      let isRedirecting = false;
       setIsValidatingToken(true);
       setApiError(null);
 
@@ -749,6 +751,16 @@ const BaseAcceptInvite: FC<BaseAcceptInviteProps> = ({
           return;
         }
 
+        // A resumed execution can stop at a federated sign-in step, which answers with a redirect
+        if (response.type === 'REDIRECTION') {
+          const redirectURL: any = response.data?.redirectURL || response?.redirectURL;
+          if (redirectURL && typeof window !== 'undefined') {
+            initiateOAuthRedirect(redirectURL, vendor);
+            isRedirecting = true;
+            return;
+          }
+        }
+
         // Token is valid, show the password form
         setCurrentFlow(response);
 
@@ -760,7 +772,9 @@ const BaseAcceptInvite: FC<BaseAcceptInviteProps> = ({
         setIsTokenInvalid(true);
         handleError(err);
       } finally {
-        setIsValidatingToken(false);
+        if (!isRedirecting) {
+          setIsValidatingToken(false);
+        }
       }
     })();
   }, [executionId, inviteToken, onSubmit, onFlowChange, onError, handleError, normalizeFlowResponseLocal]);

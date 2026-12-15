@@ -192,6 +192,7 @@ const BaseAcceptInvite: Component = defineComponent({
           formValues.value = {};
           formErrors.value = {};
           touchedFields.value = {};
+          isValidatingToken.value = false;
         }
       },
       onProcessingStart: () => {
@@ -345,6 +346,9 @@ const BaseAcceptInvite: Component = defineComponent({
       ([flowId, inviteToken]: [string | undefined, string | undefined]) => {
         if (tokenValidationAttempted) return;
 
+        // A return from the identity provider carries a code, which useOAuthCallback continues
+        if (typeof window !== 'undefined' && new URLSearchParams(window.location.search).get('code')) return;
+
         if (!flowId || !inviteToken) {
           isValidatingToken.value = false;
           isTokenInvalid.value = true;
@@ -356,6 +360,7 @@ const BaseAcceptInvite: Component = defineComponent({
         tokenValidationAttempted = true;
 
         (async (): Promise<void> => {
+          let isRedirecting = false;
           isValidatingToken.value = true;
           apiError.value = null;
 
@@ -373,12 +378,22 @@ const BaseAcceptInvite: Component = defineComponent({
               return;
             }
 
+            // A resumed execution can stop at a federated sign-in step, which answers with a redirect
+            if (response.type === 'REDIRECTION') {
+              const redirectURL: string | undefined = response.data?.redirectURL || (response as any)?.redirectURL;
+              if (redirectURL) {
+                initiateOAuthRedirect(redirectURL, vendor);
+                isRedirecting = true;
+                return;
+              }
+            }
+
             currentFlow.value = response;
           } catch (err) {
             isTokenInvalid.value = true;
             handleError(err);
           } finally {
-            isValidatingToken.value = false;
+            if (!isRedirecting) isValidatingToken.value = false;
           }
         })();
       },
