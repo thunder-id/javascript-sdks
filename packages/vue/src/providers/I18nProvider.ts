@@ -255,6 +255,14 @@ const I18nProvider: Component = defineComponent({
       return merged;
     });
 
+    // Follow a change of the configured language after mount.
+    watch(
+      () => props.preferences?.language,
+      (language: string | undefined): void => {
+        if (language) currentLanguage.value = language;
+      },
+    );
+
     // Persist language changes to storage
     watch(currentLanguage, (lang: string): void => {
       storage.write(lang);

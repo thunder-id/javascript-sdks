@@ -2,6 +2,7 @@
 // Copyright 2026 The ThunderID Authors
 // SPDX-License-Identifier: Apache-2.0
 
+import {ThunderIDDevtools} from '@thunderid/devtools/nuxt';
 import {useRequestEvent, useState} from '#imports';
 import type {SsrSnapshot} from '~/lib/types';
 
@@ -21,5 +22,8 @@ useState<SsrSnapshot | null>('playground:ssr', () =>
       <TopBar />
       <NuxtPage />
     </div>
+    <ClientOnly>
+      <ThunderIDDevtools />
+    </ClientOnly>
   </ThunderIDRoot>
 </template>

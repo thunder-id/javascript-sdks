@@ -34,3 +34,10 @@ export const getUserSchemaStateKey = (vendor?: string): string => `${getVendorPr
  * Must stay in sync across the same three files as {@link getAuthStateKey}.
  */
 export const getFlowMetaStateKey = (vendor?: string): string => `${getVendorPrefix(vendor)}:flow-meta`;
+
+/**
+ * Key of the preferences given to `reInitialize`, which the root provider applies on top of the
+ * configured ones.
+ */
+export const getPreferencesOverrideStateKey = (vendor?: string): string =>
+  `${getVendorPrefix(vendor)}:preferences-override`;
