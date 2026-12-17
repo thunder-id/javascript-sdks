@@ -1012,3 +1012,72 @@ describe('SignIn bounded to an organization unit', () => {
     expect(signIn.mock.calls[1][0]).not.toHaveProperty('ouId');
   });
 });
+
+describe('SignIn federated callback errors', () => {
+  const renderSignIn = (renderChild: Mock<(props: SignInRenderProps) => ReactNode>): void => {
+    render(
+      <ThunderIDContext.Provider value={thunderIDContext}>
+        <I18nProvider>
+          <ThemeProvider>
+            <SignIn>{renderChild}</SignIn>
+          </ThemeProvider>
+        </I18nProvider>
+      </ThunderIDContext.Provider>,
+    );
+  };
+
+  beforeEach(() => {
+    vi.clearAllMocks();
+    sessionStorage.clear();
+  });
+
+  afterEach(() => {
+    cleanup();
+  });
+
+  it('submits the provider error to the flow instead of starting it again', async () => {
+    sessionStorage.setItem('thunderid_execution_id', 'exec-1');
+    window.history.replaceState({}, '', '/signin?error=access_denied&error_description=Cancelled');
+    mockSignIn.mockResolvedValue({executionId: 'exec-1', flowStatus: 'ERROR'});
+
+    renderSignIn(vi.fn(() => null));
+
+    await waitFor(() => {
+      expect(mockSignIn).toHaveBeenCalledTimes(1);
+    });
+    expect(mockSignIn.mock.calls[0][0]).toMatchObject({
+      executionId: 'exec-1',
+      inputs: {error: 'access_denied', error_description: 'Cancelled'},
+    });
+    expect(window.location.search).toBe('');
+  });
+
+  it('shows a plain message when the provider error has no flow to end', async () => {
+    window.history.replaceState({}, '', '/signin?error=access_denied');
+    const renderChild: Mock<(props: SignInRenderProps) => null> = vi.fn(() => null);
+
+    renderSignIn(renderChild);
+
+    await waitFor(() => {
+      expect(renderChild.mock.lastCall?.[0].error?.message).toBe(
+        'Sign-in with the identity provider did not complete. Please try again.',
+      );
+    });
+    expect(mockSignIn).not.toHaveBeenCalled();
+  });
+
+  it('never submits a callback that failed the checks, and says the link is no longer valid', async () => {
+    sessionStorage.setItem('thunderid_execution_id', 'exec-1');
+    window.history.replaceState({}, '', '/signin?error=callback_error&error_description=Invalid+OAuth+state');
+    const renderChild: Mock<(props: SignInRenderProps) => null> = vi.fn(() => null);
+
+    renderSignIn(renderChild);
+
+    await waitFor(() => {
+      expect(renderChild.mock.lastCall?.[0].error?.message).toBe(
+        'This sign-in link is no longer valid. Please start again.',
+      );
+    });
+    expect(mockSignIn).not.toHaveBeenCalled();
+  });
+});

@@ -392,6 +392,9 @@ const translations: I18nTranslations = {
     'O formulário de início de sessão não está disponível de momento. Tente novamente mais tarde.',
   'errors.signin.timeout': 'O tempo permitido para completar a etapa expirou.',
   'errors.signin.session.expired': 'A sua sessão expirou. Volte à aplicação e inicie sessão novamente.',
+  'errors.signin.federated.failure':
+    'O início de sessão com o fornecedor de identidade não foi concluído. Tente novamente.',
+  'errors.signin.callback.invalid': 'Esta ligação de início de sessão já não é válida. Comece novamente.',
 
   /* |---------------------------------------------------------------| */
   /* |                        Flow Expiry                            | */

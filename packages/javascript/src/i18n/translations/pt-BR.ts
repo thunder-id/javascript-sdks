@@ -391,6 +391,8 @@ const translations: I18nTranslations = {
     'O formulário de login não está disponível no momento. Tente novamente mais tarde.',
   'errors.signin.timeout': 'O tempo permitido para concluir a etapa expirou.',
   'errors.signin.session.expired': 'Sua sessão expirou. Volte para o aplicativo e faça login novamente.',
+  'errors.signin.federated.failure': 'O login com o provedor de identidade não foi concluído. Tente novamente.',
+  'errors.signin.callback.invalid': 'Este link de login não é mais válido. Comece novamente.',
 
   /* |---------------------------------------------------------------| */
   /* |                        Flow Expiry                            | */

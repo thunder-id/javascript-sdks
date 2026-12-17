@@ -379,6 +379,8 @@ const translations: I18nTranslations = {
     'An error occurred while completing the passkeys sign-in flow. Please try again later.',
   'errors.signin.timeout': 'Time allowed to complete the step has expired.',
   'errors.signin.session.expired': 'Your session has expired. Please return to the application and sign in again.',
+  'errors.signin.federated.failure': 'Sign-in with the identity provider did not complete. Please try again.',
+  'errors.signin.callback.invalid': 'This sign-in link is no longer valid. Please start again.',
 
   /* |---------------------------------------------------------------| */
   /* |                        Flow Expiry                            | */
