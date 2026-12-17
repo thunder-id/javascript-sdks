@@ -381,6 +381,8 @@ export interface I18nTranslations {
   'errors.signin.components.not.available': string;
   'errors.signin.timeout': string;
   'errors.signin.session.expired': string;
+  'errors.signin.federated.failure': string;
+  'errors.signin.callback.invalid': string;
 
   /* |---------------------------------------------------------------| */
   /* |                        Flow Expiry                            | */

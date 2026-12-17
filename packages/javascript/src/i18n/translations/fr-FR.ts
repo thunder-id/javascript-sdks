@@ -399,6 +399,8 @@ const translations: I18nTranslations = {
     "Le formulaire de connexion n'est pas disponible pour le moment. Veuillez réessayer plus tard.",
   'errors.signin.timeout': "Le temps imparti pour effectuer cette e'tape est expire'.",
   'errors.signin.session.expired': "Votre session a expiré. Veuillez retourner à l'application et vous reconnecter.",
+  'errors.signin.federated.failure': "La connexion avec le fournisseur d'identité n'a pas abouti. Veuillez réessayer.",
+  'errors.signin.callback.invalid': "Ce lien de connexion n'est plus valide. Veuillez recommencer.",
 
   /* |---------------------------------------------------------------| */
   /* |                        Flow Expiry                            | */
