@@ -54,8 +54,8 @@ const ActiveSessions: Component = defineComponent({
     const {baseUrl, endpoints, instanceId} = useThunderID();
     const {t} = useI18n();
     const request = {baseUrl, instanceId, url: resolveResourceEndpoint('usersMeSessions', {endpoints})};
-    // The session whose revoke is in flight; `null` while revoking every other one.
-    const revokingSessionId: Ref<string | null> = ref(null);
+    // Revokes in call order, the running one first; `null` stands for every other session.
+    const revokeQueue: Ref<(string | null)[]> = ref([]);
 
     // These are the user's own requests, so they go through the SDK's transport for this instance, like the other
     // `users/me` operations, and never the management `http.fetcher`.
@@ -69,10 +69,20 @@ const ActiveSessions: Component = defineComponent({
       () => [[SessionQueryKeys.ME_SESSIONS]],
     );
 
+    // Runs revokes one at a time in call order, skipping a repeat of one that is running or waiting.
     const run = async (sessionId: string | null): Promise<void> => {
-      revokingSessionId.value = sessionId;
-      await revoke.mutate(sessionId);
-      revokingSessionId.value = null;
+      if (revokeQueue.value.includes(sessionId)) {
+        return;
+      }
+      revokeQueue.value.push(sessionId);
+      // The running loop below takes it in turn.
+      if (revokeQueue.value.length > 1) {
+        return;
+      }
+      while (revokeQueue.value.length > 0) {
+        await revoke.mutate(revokeQueue.value[0]);
+        revokeQueue.value.shift();
+      }
     };
 
     return (): VNode =>
@@ -91,8 +101,8 @@ const ActiveSessions: Component = defineComponent({
           onRevokeOthers: (): void => {
             void run(null);
           },
-          revokingOthers: revoke.isLoading.value && revokingSessionId.value === null,
-          revokingSessionId: revoke.isLoading.value ? revokingSessionId.value : null,
+          revokingOthers: revokeQueue.value[0] === null,
+          revokingSessionId: revokeQueue.value[0] ?? null,
           sessions: list.data.value?.sessions ?? [],
           t,
           title: props.title,

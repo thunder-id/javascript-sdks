@@ -18,7 +18,7 @@ import {
   useResourceQuery,
   useTranslation,
 } from '@thunderid/react';
-import {FC, ReactElement, useMemo, useState} from 'react';
+import {FC, ReactElement, useMemo, useRef, useState} from 'react';
 import getMeSessionsAction from '../../../../server/actions/account/getMeSessionsAction';
 import revokeMeSessionAction from '../../../../server/actions/account/revokeMeSessionAction';
 import revokeOtherMeSessionsAction from '../../../../server/actions/account/revokeOtherMeSessionsAction';
@@ -57,8 +57,10 @@ const ActiveSessions: FC<ActiveSessionsProps> = ({
     [contextPreferences, preferences],
   );
   const {t} = useTranslation(resolvedPreferences?.i18n);
-  // The session whose revoke is in flight; `null` while revoking every other one.
-  const [revokingSessionId, setRevokingSessionId] = useState<string | null>(null);
+  // The session whose revoke is running; `null` while revoking every other one, `undefined` for none.
+  const [revokingSessionId, setRevokingSessionId] = useState<string | null | undefined>(undefined);
+  // Revokes in call order, the running one first. Read live; state lags a render.
+  const revokeQueue = useRef<(string | null)[]>([]);
 
   const list: ResourceQueryResult<ManagedSessionListResponse> = useResourceQuery(
     [SessionQueryKeys.ME_SESSIONS, {limit}],
@@ -70,10 +72,23 @@ const ActiveSessions: FC<ActiveSessionsProps> = ({
     () => [[SessionQueryKeys.ME_SESSIONS]],
   );
 
+  // Runs revokes one at a time in call order, skipping a repeat of one that is running or waiting.
   const run = async (sessionId: string | null): Promise<void> => {
-    setRevokingSessionId(sessionId);
-    await revoke.mutate(sessionId);
-    setRevokingSessionId(null);
+    if (revokeQueue.current.includes(sessionId)) {
+      return;
+    }
+    revokeQueue.current.push(sessionId);
+    // The running loop below takes it in turn.
+    if (revokeQueue.current.length > 1) {
+      return;
+    }
+    while (revokeQueue.current.length > 0) {
+      const next: string | null = revokeQueue.current[0];
+      setRevokingSessionId(next);
+      await revoke.mutate(next);
+      revokeQueue.current.shift();
+    }
+    setRevokingSessionId(undefined);
   };
 
   return (
@@ -86,8 +101,8 @@ const ActiveSessions: FC<ActiveSessionsProps> = ({
       }
       loading={list.isLoading}
       preferences={resolvedPreferences}
-      revokingOthers={revoke.isLoading && revokingSessionId === null}
-      revokingSessionId={revoke.isLoading ? revokingSessionId : null}
+      revokingOthers={revokingSessionId === null}
+      revokingSessionId={revokingSessionId ?? null}
       sessions={list.data?.sessions}
       totalResults={list.data?.totalResults}
       onRevoke={(sessionId: string): void => {
