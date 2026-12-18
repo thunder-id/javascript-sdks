@@ -35,6 +35,7 @@ import {normalizeFlowResponse, extractErrorMessage, resolveFlowError} from '../.
 import getAuthComponentHeadings from '../../../utils/getAuthComponentHeadings';
 import {handlePasskeyRegistration, passkeyFailureInputs} from '../../../utils/passkey';
 import removeUrlParams from '../../../utils/removeUrlParams';
+import resolveFieldErrorMessages from '../../../utils/resolveFieldErrorMessages';
 import AlertPrimitive from '../../primitives/Alert/Alert';
 // eslint-disable-next-line import/no-named-as-default
 import CardPrimitive, {CardProps} from '../../primitives/Card/Card';
@@ -1218,7 +1219,7 @@ const BaseSignUpContent: FC<BaseSignUpProps> = ({
       additionalData: currentFlow?.data?.additionalData ?? {},
       components: (currentFlow?.data as any)?.components || [],
       error: apiError,
-      fieldErrors: formErrors,
+      fieldErrors: resolveFieldErrorMessages(formErrors as Record<string, string>, {meta, t}),
       handleInputChange,
       flowExpiryRedirect,
       handleSubmit,

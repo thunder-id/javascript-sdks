@@ -43,7 +43,9 @@ vi.mock('../../../../contexts/ThunderID/useThunderID', () => ({
 }));
 
 vi.mock('../../../../hooks/useTranslation', () => ({
-  default: () => ({t: (key: string) => key}),
+  default: () => ({
+    t: (key: string) => (key === 'validation.pattern.invalid' ? 'This value does not match the required format.' : key),
+  }),
 }));
 
 vi.mock('../../../../utils/oauth', () => ({initiateOAuthRedirect: vi.fn()}));
@@ -500,5 +502,41 @@ describe('DeviceGrant', () => {
     expect(onError.mock.calls[0][0]).toBeInstanceOf(ThunderIDRuntimeError);
     expect((onError.mock.calls[0][0] as ThunderIDRuntimeError).code).toBe('DEVICE_GRANT_ERROR');
     expect(mockedExecute).not.toHaveBeenCalled();
+  });
+
+  it('translates the server field errors it gives the render props', async () => {
+    let fieldErrors: Record<string, string> = {};
+    mockedExecute.mockResolvedValueOnce({
+      executionId: 'execution-1',
+      flowStatus: 'INCOMPLETE',
+      data: {
+        fieldErrors: [
+          {identifier: 'user_code', message: 'validation.pattern.invalid'},
+          {identifier: 'user_code', message: 'Ignored second message.'},
+          {identifier: 'app', message: 'Not allowed in {{ meta(application.name) }}.'},
+          {identifier: 'note', message: 'Use letters only.'},
+        ],
+        meta: {components: []},
+      },
+    } as never);
+
+    render(
+      <ThemeProvider>
+        <DeviceGrant>
+          {(renderProps) => {
+            fieldErrors = renderProps.fieldErrors;
+            return null;
+          }}
+        </DeviceGrant>
+      </ThemeProvider>,
+    );
+
+    await waitFor(() =>
+      expect(fieldErrors).toEqual({
+        app: 'Not allowed in Example App.',
+        note: 'Use letters only.',
+        user_code: 'This value does not match the required format.',
+      }),
+    );
   });
 });

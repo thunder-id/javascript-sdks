@@ -12,6 +12,7 @@ import {
   EmbeddedFlowTextVariant,
   EmbeddedFlowEventType,
   createPackageComponentLogger,
+  resolveFieldErrorMessage,
   resolveFlowTemplateLiterals,
   resolveEmojiUrisInHtml,
   ConsentPurposeData,
@@ -317,6 +318,10 @@ const createAuthComponentFromFlow = (
     return resolveFlowTemplateLiterals(text, {meta: options.meta, t: options.t || ((k: string): string => k)});
   };
 
+  /** Resolve a field error for display. A server message can be a bare i18n key. */
+  const resolveError = (message: string): string =>
+    message && options.t ? resolveFieldErrorMessage(message, {meta: options.meta, t: options.t}) : message;
+
   // The props a flow gives each of the resource pickers (USER_SELECT, AUTH_FLOW_SELECT, USER_TYPE_SELECT).
   const resourceSelectProps = (): Omit<BaseUserSelectProps, 'fetchUsers' | 'mapping'> => {
     const identifier: string = component.ref!;
@@ -325,7 +330,7 @@ const createAuthComponentFromFlow = (
     return {
       className: cx(options.inputClassName, component.classes),
       component,
-      error: isTouched ? formErrors[identifier] : undefined,
+      error: isTouched ? resolveError(formErrors[identifier]) : undefined,
       id: component.id,
       label: resolve(component.label) || '',
       name: identifier,
@@ -375,7 +380,7 @@ const createAuthComponentFromFlow = (
       const identifier: string = component.ref!;
       const value: string = formValues[identifier] || '';
       const isTouched: boolean = touchedFields[identifier] || false;
-      const error: string = isTouched ? formErrors[identifier] : undefined!;
+      const error: string = isTouched ? resolveError(formErrors[identifier]) : undefined!;
       const fieldType: string = getFieldType(component.type);
 
       // Prefix/postfix are accepted on any text-family input. When either is present,
@@ -448,7 +453,7 @@ const createAuthComponentFromFlow = (
       const currentValue: string = formValues[identifier] || '';
       const value: string = isDeviceUserCode ? currentValue.replace(/[-\s]/g, '').toUpperCase() : currentValue;
       const isTouched: boolean = touchedFields[identifier] || false;
-      const error: string = isTouched ? formErrors[identifier] : undefined!;
+      const error: string = isTouched ? resolveError(formErrors[identifier]) : undefined!;
 
       // Device Grant user codes are eight uppercase characters today. Keep this fallback in the SDK
       // until the flow UI metadata can supply the configured code length.
@@ -667,7 +672,7 @@ const createAuthComponentFromFlow = (
       const identifier: string = component.ref!;
       const value: string = formValues[identifier] || '';
       const isTouched: boolean = touchedFields[identifier] || false;
-      const error: string = isTouched ? formErrors[identifier] : undefined!;
+      const error: string = isTouched ? resolveError(formErrors[identifier]) : undefined!;
 
       // Options are pre-sanitized by flowTransformer to {value: string, label: string} format
       const selectOptions: any = (component.options || []).map((opt: any) => ({
@@ -697,7 +702,7 @@ const createAuthComponentFromFlow = (
       const identifier: string = component.ref!;
       const value: string = formValues[identifier] || '';
       const isTouched: boolean = touchedFields[identifier] || false;
-      const error: string = isTouched ? formErrors[identifier] : undefined!;
+      const error: string = isTouched ? resolveError(formErrors[identifier]) : undefined!;
 
       return (
         <DatePicker

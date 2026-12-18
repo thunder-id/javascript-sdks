@@ -115,6 +115,33 @@ describe('BaseInviteUser flow text', () => {
     expect(options).toHaveProperty('meta');
     expect(options.t?.('some.key')).toBe('some.key');
   });
+
+  it('resolves the server field errors it gives the render props', async () => {
+    const onInitialize = vi.fn().mockResolvedValue({
+      data: {
+        components: [ownerInput],
+        fieldErrors: [
+          {identifier: 'owner', message: '{{ t(validation:owner.invalid) }}'},
+          {identifier: 'email', message: 'Use your work email.'},
+        ],
+      },
+      executionId: 'exec-1',
+      flowStatus: 'INCOMPLETE',
+    });
+    const children = vi.fn().mockReturnValue(null);
+
+    render(
+      <BaseInviteUser onInitialize={onInitialize} onSubmit={vi.fn()}>
+        {children}
+      </BaseInviteUser>,
+    );
+
+    await waitFor(() =>
+      expect(children).toHaveBeenLastCalledWith(
+        expect.objectContaining({fieldErrors: {email: 'Use your work email.', owner: 'validation.owner.invalid'}}),
+      ),
+    );
+  });
 });
 
 describe('BaseInviteUser picker load errors', () => {
