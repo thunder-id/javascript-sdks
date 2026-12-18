@@ -143,10 +143,11 @@ export const OAuthCallback: FC<OAuthCallbackProps> = ({onNavigate, onError}: OAu
           throw new Error('Missing OAuth authorization code');
         }
 
-        // 7. Forward OAuth code to original component
+        // 7. Forward the code and state to the original component; the server checks the state too
         // The component (SignIn/AcceptInvite) will retrieve flowId/authId from sessionStorage
         const params: URLSearchParams = new URLSearchParams();
         params.set('code', code);
+        params.set('state', state);
         if (nonce) {
           params.set('nonce', nonce);
         }
