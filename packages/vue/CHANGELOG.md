@@ -1,3 +1,12 @@
+## 1.33.2
+
+### 🐛 Bug Fixes
+
+- Send the OAuth state back with the federated callback code by @Sadeesha-Sath in
+  https://github.com/thunder-id/javascript-sdks/pull/227
+
+**Full Changelog**: https://github.com/thunder-id/javascript-sdks/compare/vue/v1.33.1...vue/v1.33.2
+
 ## 1.33.1
 
 ### 🐛 Bug Fixes

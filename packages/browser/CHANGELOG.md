@@ -1,3 +1,12 @@
+## 1.34.1
+
+### 🐛 Bug Fixes
+
+- Send the configured signInOptions when signIn() is called without options by @brionmario in
+  https://github.com/thunder-id/javascript-sdks/pull/158
+
+**Full Changelog**: https://github.com/thunder-id/javascript-sdks/compare/browser/v1.34.0...browser/v1.34.1
+
 ## 1.34.0
 
 ### 🚀 Features

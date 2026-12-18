@@ -1,6 +1,6 @@
 {
   "name": "@thunderid/react-router",
-  "version": "1.30.2",
+  "version": "1.30.3",
   "description": "React Router integration for ThunderID",
   "keywords": [
     "thunderid",
