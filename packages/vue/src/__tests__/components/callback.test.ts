@@ -36,7 +36,7 @@ describe('Callback', () => {
     expect(onError).not.toHaveBeenCalled();
   });
 
-  it('should forward OAuth code to the return path', () => {
+  it('should forward the OAuth code and state to the return path', () => {
     const state = 'test-state-123';
     setWindowLocation(`http://localhost:3000/callback?code=auth-code-456&state=${state}`);
 
@@ -52,6 +52,7 @@ describe('Callback', () => {
     const navigatedPath = onNavigate.mock.calls[0][0];
     expect(navigatedPath).toContain('/dashboard');
     expect(navigatedPath).toContain('code=auth-code-456');
+    expect(navigatedPath).toContain(`state=${state}`);
   });
 
   it('should include nonce in forwarded params when present', () => {

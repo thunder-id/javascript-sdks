@@ -130,7 +130,7 @@ describe('OAuthCallback', () => {
     expect(onNavigate).toHaveBeenCalledWith('/custom-path?error=access_denied&error_description=User+denied+access');
   });
 
-  it('navigates with code and nonce on normal flow', async () => {
+  it('navigates with code, state and nonce on normal flow', async () => {
     const onNavigate: any = vi.fn();
 
     sessionStorage.setItem('thunderid_oauth_test-state', JSON.stringify({path: '/custom-path', timestamp: Date.now()}));
@@ -139,7 +139,7 @@ describe('OAuthCallback', () => {
     render(<OAuthCallback onNavigate={onNavigate} />);
 
     await waitFor(() => {
-      expect(onNavigate).toHaveBeenCalledWith('/custom-path?code=valid-code&nonce=test-nonce');
+      expect(onNavigate).toHaveBeenCalledWith('/custom-path?code=valid-code&state=test-state&nonce=test-nonce');
     });
 
     expect(sessionStorage.getItem('thunderid_oauth_test-state')).toBeNull();
