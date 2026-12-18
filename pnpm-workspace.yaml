@@ -114,7 +114,11 @@ overrides:
   # peer at the locked 8.2.1 through `pnpm update` and `pnpm dedupe`. Drop the pin once a fresh
   # lockfile resolves vite 8 at >=8.2.4 on its own. The 6.x and 7.x lines and launch-editor took
   # their patched releases (6.4.4, 7.3.7, 2.14.2) through a plain `pnpm update`.
-  vite@8: 8.2.4
+  # Raised from 8.2.4 to 8.2.6 on 2026-12-18 for GHSA-p4f5-76q4-ffq7 (critical), where a
+  # network-exposed dev server permits remote code execution; 8.x needs >=8.2.6. The same advisory's
+  # 6.x and 7.x fixes (6.4.6, 7.3.8) came from raising the playgrounds' own `vite` range to ^6.4.6,
+  # with no override.
+  vite@8: 8.2.6
   # JUSTIFICATION: Fixes GHSA-37g9-w4hg-h9qr (2026-12-02), high; ws needs >=8.23.0. Transitive via
   # the test tooling (`@thunderid/eslint-plugin` > `@vitest/eslint-plugin` > `vitest` > `jsdom` and
   # `@vitest/browser` > `ws`). Their ranges (`^8.18.3`, `^8.19.0`) already permit 8.23.1, but
