@@ -1,7 +1,7 @@
 // Copyright 2025 The ThunderID Authors
 // SPDX-License-Identifier: Apache-2.0
 
-import {UpdateMeProfileConfig, User, UserProfile, AttributeSchema} from '@thunderid/browser';
+import {UpdateMeProfileConfig, User, UserProfile, AttributeSchema, SelfFlows} from '@thunderid/browser';
 import {FC, PropsWithChildren, ReactElement, useMemo} from 'react';
 import UserContext from './UserContext';
 
@@ -12,6 +12,7 @@ export interface UserProviderProps {
   onUpdateProfile?: (payload: User) => void;
   profile: UserProfile & {userSchema?: Record<string, AttributeSchema> | null};
   revalidateProfile?: () => Promise<void>;
+  selfFlows?: SelfFlows | null;
   updateProfile?: (
     requestConfig: UpdateMeProfileConfig,
     sessionId?: string,
@@ -51,6 +52,7 @@ const UserProvider: FC<PropsWithChildren<UserProviderProps>> = ({
   profile,
   revalidateProfile,
   onUpdateProfile,
+  selfFlows = null,
   updateProfile,
   userSchema,
 }: PropsWithChildren<UserProviderProps>): ReactElement => {
@@ -60,10 +62,11 @@ const UserProvider: FC<PropsWithChildren<UserProviderProps>> = ({
       onUpdateProfile,
       profile: profile?.profile,
       revalidateProfile,
+      selfFlows: selfFlows ?? null,
       updateProfile,
       userSchema: profile?.userSchema ?? userSchema ?? null,
     }),
-    [profile, onUpdateProfile, revalidateProfile, updateProfile, userSchema],
+    [profile, onUpdateProfile, revalidateProfile, selfFlows, updateProfile, userSchema],
   );
 
   return <UserContext.Provider value={contextValue}>{children}</UserContext.Provider>;

@@ -2,7 +2,7 @@
 // SPDX-License-Identifier: Apache-2.0
 
 import {cleanup, render, screen, waitFor} from '@testing-library/react';
-import {ThunderIDAPIError, ThunderIDRuntimeError} from '@thunderid/browser';
+import {ThunderIDAPIError, ThunderIDRuntimeError, UsersMeMetaResponse} from '@thunderid/browser';
 import {ReactElement, useEffect} from 'react';
 import {Mock, afterEach, beforeEach, describe, expect, it, vi} from 'vitest';
 import {UserContextProps} from '../../User/UserContext';
@@ -51,6 +51,7 @@ interface Mocks {
   client: MockClient;
   configureEmotionNonce: Mock<(nonce?: string) => void>;
   getUsersMe: Mock<() => Promise<UserProfileResponse>>;
+  getUsersMeMeta: Mock<() => Promise<UsersMeMetaResponse>>;
 }
 
 const mocks: Mocks = vi.hoisted(() => ({}) as Mocks);
@@ -63,6 +64,10 @@ vi.mock('../../../ThunderIDReactClient', () => ({
 
 vi.mock('../../../api/account/getUsersMe', () => ({
   default: (): Promise<UserProfileResponse> => mocks.getUsersMe(),
+}));
+
+vi.mock('../../../api/account/getUsersMeMeta', () => ({
+  default: (): Promise<UsersMeMetaResponse> => mocks.getUsersMeMeta(),
 }));
 
 vi.mock('../../../styles/emotion', () => ({
@@ -139,6 +144,7 @@ const settle = (ms = 250): Promise<void> =>
 beforeEach(() => {
   mocks.client = createMockClient();
   mocks.getUsersMe = vi.fn(() => Promise.resolve({sub: 'user-1', userName: 'alice'}));
+  mocks.getUsersMeMeta = vi.fn(() => Promise.resolve({}));
   mocks.configureEmotionNonce = vi.fn();
 });
 
@@ -327,6 +333,40 @@ describe('ThunderIDProvider revalidateProfile', () => {
     await user!.revalidateProfile();
 
     expect(mocks.getUsersMe).not.toHaveBeenCalled();
+  });
+
+  it('reads the self-service flow handles from the same /users/me/meta response as the schema', async () => {
+    mocks.client.signedIn = true;
+    mocks.getUsersMeMeta = vi.fn(() =>
+      Promise.resolve({
+        flows: {attributeVerification: {handle: 'email-link-self-verification'}},
+        schema: {email: {type: 'email'}},
+      }),
+    );
+    renderWithProbe();
+
+    await waitFor(() => expect(user?.userSchema).toEqual({email: {type: 'email'}}));
+    expect(user?.selfFlows).toEqual({attributeVerification: {handle: 'email-link-self-verification'}});
+    expect(mocks.getUsersMeMeta).toHaveBeenCalledTimes(1);
+  });
+
+  it('leaves the self-service flow handles unset when /users/me/meta names none', async () => {
+    mocks.client.signedIn = true;
+    mocks.getUsersMeMeta = vi.fn(() => Promise.resolve({schema: {email: {type: 'email'}}}));
+    renderWithProbe();
+
+    await waitFor(() => expect(user?.userSchema).toEqual({email: {type: 'email'}}));
+    expect(user?.selfFlows).toBeNull();
+  });
+
+  it('leaves the self-service flow handles unset when /users/me/meta fails', async () => {
+    mocks.client.signedIn = true;
+    mocks.getUsersMeMeta = vi.fn(() => Promise.reject(new Error('offline')));
+    renderWithProbe();
+
+    await waitFor(() => expect(user?.profile?.['userName']).toBe('alice'));
+    expect(mocks.getUsersMeMeta).toHaveBeenCalledTimes(1);
+    expect(user?.selfFlows).toBeNull();
   });
 });
 

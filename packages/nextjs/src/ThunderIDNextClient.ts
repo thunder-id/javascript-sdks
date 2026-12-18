@@ -21,6 +21,7 @@ import {
   ManagedUserListResponse,
   ManagedUserTypeListResponse,
   UserProfile,
+  UsersMeMetaResponse,
   executeEmbeddedSignInFlow,
   extractUserClaimsFromIdToken,
   generateFlattenedUserProfile,
@@ -178,22 +179,30 @@ class ThunderIDNextClient<T extends ThunderIDNextConfig = ThunderIDNextConfig> e
   }
 
   async getUserSchema(userId?: string): Promise<Record<string, AttributeSchema> | null> {
+    return (await this.getUserMeta(userId))?.schema ?? null;
+  }
+
+  /**
+   * Reads `GET /users/me/meta` for the session: the user type schema and the self-service flow handles.
+   *
+   * @param userId - The session to read it for.
+   * @returns The response, or `null` when it cannot be read.
+   */
+  async getUserMeta(userId?: string): Promise<UsersMeMetaResponse | null> {
     await this.ensureInitialized();
 
     try {
       const configData: AuthClientConfig<T> = await this.getStorageManager().getConfigData();
       const baseUrl: string | undefined = configData?.baseUrl;
 
-      const {schema} = await getUsersMeMeta({
+      return await getUsersMeMeta({
         baseUrl,
         url: resolveResourceEndpoint('usersMeMeta', configData),
         headers: {
           Authorization: `Bearer ${await this.getAccessToken(userId)}`,
         },
       });
-
-      return schema ?? null;
-    } catch (error) {
+    } catch {
       return null;
     }
   }

@@ -9,6 +9,7 @@ import {
   Preferences,
   ThunderIDRuntimeError,
   isVerifiableAttribute,
+  resolveAttributeVerificationFlowHandle,
   resolveResourceEndpoint,
   startCase,
   withVendorCSSClassPrefix,
@@ -26,7 +27,7 @@ type VerifyAttributeProps = Readonly<{
   attribute: string;
   attributeDisplayName?: string;
   className: string;
-  flowHandle: string;
+  flowHandle?: string;
   onCancel?: () => void;
   onComplete?: (response: EmbeddedSelfFlowResponse) => void;
   onDone?: () => void;
@@ -40,7 +41,8 @@ type VerifyAttributeProps = Readonly<{
 
 /**
  * VerifyAttribute verifies one of the signed-in user's attributes, such as their email address, by
- * running a self attribute verification flow named by `flowHandle`. The flow picks the email or mobile
+ * running a self attribute verification flow: the one named by `flowHandle`, else the one the server names
+ * in `GET /users/me/meta`, else the shipped one. The flow picks the email or mobile
  * path from the attribute's type, sends a code or a link to the attribute's current value, and the
  * component renders the steps it describes; for a link it shows a Done action. Every request carries
  * the user's access token. Once the server records the verification, and when the user selects Done,
@@ -70,8 +72,11 @@ const VerifyAttribute: Component = defineComponent({
     attributeDisplayName: {default: undefined, type: String},
     /** Extra CSS class added to the root element. */
     className: {default: '', type: String},
-    /** Handle of the `SELF` flow to run. */
-    flowHandle: {default: AttributeVerificationConstants.DEFAULT_FLOW_HANDLE, type: String},
+    /**
+     * Handle of the `SELF` flow to run. Defaults to the flow the server names in `GET /users/me/meta`
+     * (`flows.attributeVerification.handle`), or to the shipped `default-self-attribute-verification-flow`.
+     */
+    flowHandle: {default: undefined, type: String},
     onCancel: {default: undefined, type: Function as PropType<() => void>},
     onComplete: {default: undefined, type: Function as PropType<(response: EmbeddedSelfFlowResponse) => void>},
     onDone: {default: undefined, type: Function as PropType<() => void>},
@@ -85,7 +90,7 @@ const VerifyAttribute: Component = defineComponent({
   },
   setup(props: VerifyAttributeProps, {slots}: SetupContext): () => VNode {
     const {baseUrl, endpoints, instanceId, isInitialized, isLoading} = useThunderID();
-    const {revalidateProfile, userSchema} = useUser();
+    const {revalidateProfile, selfFlows, userSchema} = useUser();
 
     const flowExecuteUrl: string = resolveResourceEndpoint('flowExecute', {endpoints}) ?? `${baseUrl}/flow/execute`;
 
@@ -111,7 +116,7 @@ const VerifyAttribute: Component = defineComponent({
 
       return execute({
         flowType: EmbeddedFlowType.Self,
-        handle: props.flowHandle,
+        handle: resolveAttributeVerificationFlowHandle(props.flowHandle, selfFlows?.value),
         inputs: {[AttributeVerificationConstants.ATTRIBUTE_INPUT]: props.attribute},
       });
     };

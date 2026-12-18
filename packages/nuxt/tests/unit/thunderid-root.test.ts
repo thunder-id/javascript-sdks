@@ -10,6 +10,7 @@ import {describe, it, expect, vi, beforeEach} from 'vitest';
 // ── Imports (after mocks) ─────────────────────────────────────────────────────
 
 import ThunderIDRoot from '../../src/runtime/components/ThunderIDRoot';
+import {getSelfFlowsStateKey, getUserProfileStateKey} from '../../src/runtime/utils/stateKeys';
 import {useRuntimeConfig} from '#imports';
 
 // ── Module mocks ──────────────────────────────────────────────────────────────
@@ -157,6 +158,43 @@ describe('ThunderIDRoot component', () => {
     expect(vnode!.props.onUpdateProfile).toBeTypeOf('function');
     expect(vnode!.props.updateProfile).toBeTypeOf('function');
     expect(vnode!.props.revalidateProfile).toBeTypeOf('function');
+  });
+
+  // ── Self-service flow handles from /users/me/meta ─────────────────────────
+
+  it('passes the SSR-seeded self-service flow handles to UserProvider', () => {
+    mockStateStore.set(getSelfFlowsStateKey(), {
+      value: {attributeVerification: {handle: 'email-link-self-verification'}},
+    });
+    const root = buildRenderFn()();
+
+    const vnode = findByType(root, UserProvider);
+    expect(vnode!.props.selfFlows).toEqual({attributeVerification: {handle: 'email-link-self-verification'}});
+  });
+
+  it('re-reads the self-service flow handles with the profile', async () => {
+    (global as any).$fetch = vi.fn().mockResolvedValue({
+      ...MOCK_USER_PROFILE,
+      selfFlows: {attributeVerification: {handle: 'email-link-self-verification'}},
+      userSchema: {email: {type: 'email'}},
+    });
+    const root = buildRenderFn()();
+
+    await findByType(root, UserProvider)!.props.revalidateProfile();
+
+    expect(mockStateStore.get(getSelfFlowsStateKey())!.value).toEqual({
+      attributeVerification: {handle: 'email-link-self-verification'},
+    });
+    expect(mockStateStore.get(getUserProfileStateKey())!.value).toEqual(MOCK_USER_PROFILE);
+  });
+
+  it('passes no self-service flow handles when fetchUserProfile is false', () => {
+    mockStateStore.set(getSelfFlowsStateKey(), {
+      value: {attributeVerification: {handle: 'email-link-self-verification'}},
+    });
+    const root = buildRenderFn({user: {fetchUserProfile: false}})();
+
+    expect(findByType(root, UserProvider)!.props.selfFlows).toBeNull();
   });
 
   // ── preferences.user.fetchUserProfile: false ─────────────────────────────

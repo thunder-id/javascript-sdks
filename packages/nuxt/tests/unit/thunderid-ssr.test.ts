@@ -28,8 +28,9 @@ const mockClient = vi.hoisted(() => ({
     profile: {sub: 'user-123', email: 'test@example.com'},
     flattenedProfile: {email: 'test@example.com'},
   }),
-  getUserSchema: vi.fn<(sessionId: string) => Promise<any>>().mockResolvedValue({
-    email: {displayName: 'Email', type: 'string'},
+  getUserMeta: vi.fn<(sessionId: string) => Promise<any>>().mockResolvedValue({
+    flows: {attributeVerification: {handle: 'email-link-self-verification'}},
+    schema: {email: {displayName: 'Email', type: 'string'}},
   }),
   getDecodedIdToken: vi.fn<(sessionId: string) => Promise<any>>().mockResolvedValue({sub: 'user-123'}),
 }));
@@ -119,6 +120,10 @@ describe('thunderid-ssr Nitro plugin', () => {
     mockClient.getUserProfile.mockResolvedValue({
       profile: {sub: 'user-123', email: 'test@example.com'},
       flattenedProfile: {email: 'test@example.com'},
+    });
+    mockClient.getUserMeta.mockResolvedValue({
+      flows: {attributeVerification: {handle: 'email-link-self-verification'}},
+      schema: {email: {displayName: 'Email', type: 'string'}},
     });
     mockClient.getDecodedIdToken.mockResolvedValue({sub: 'user-123'});
 
@@ -236,6 +241,49 @@ describe('thunderid-ssr Nitro plugin', () => {
     expect(event.context.thunderid.ssr.userProfile).toBeNull();
     // user fetch ran independently and should succeed
     expect(event.context.thunderid.ssr.user).toEqual({sub: 'user-123', email: 'test@example.com'});
+  });
+
+  // ── /users/me/meta: schema and self-service flow handles ─────────────────
+
+  it('reads the user schema and the self-service flow handles from one /users/me/meta request', async () => {
+    const event = await callHandler('/', 'valid-cookie');
+
+    expect(mockClient.getUserMeta).toHaveBeenCalledTimes(1);
+    expect(mockClient.getUserMeta).toHaveBeenCalledWith(MOCK_SESSION.sessionId);
+    expect(event.context.thunderid.ssr.userSchema).toEqual({email: {displayName: 'Email', type: 'string'}});
+    expect(event.context.thunderid.ssr.selfFlows).toEqual({
+      attributeVerification: {handle: 'email-link-self-verification'},
+    });
+  });
+
+  it('leaves the self-service flow handles unset when /users/me/meta names none', async () => {
+    mockClient.getUserMeta.mockResolvedValueOnce({schema: {email: {type: 'email'}}});
+
+    const event = await callHandler('/', 'valid-cookie');
+
+    expect(event.context.thunderid.ssr.userSchema).toEqual({email: {type: 'email'}});
+    expect(event.context.thunderid.ssr.selfFlows).toBeNull();
+  });
+
+  it('still writes SSR data, without schema or flow handles, when /users/me/meta fails', async () => {
+    mockClient.getUserMeta.mockRejectedValueOnce(new Error('meta error'));
+
+    const event = await callHandler('/', 'valid-cookie');
+
+    expect(event.context.thunderid.ssr.isSignedIn).toBe(true);
+    expect(event.context.thunderid.ssr.userSchema).toBeNull();
+    expect(event.context.thunderid.ssr.selfFlows).toBeNull();
+  });
+
+  it('skips /users/me/meta when preferences.user.fetchUserProfile is false', async () => {
+    vi.mocked(useRuntimeConfig).mockReturnValue({
+      public: {thunderid: {baseUrl: 'https://localhost:8090', preferences: {user: {fetchUserProfile: false}}}},
+    } as any);
+
+    const event = await callHandler('/', 'valid-cookie');
+
+    expect(mockClient.getUserMeta).not.toHaveBeenCalled();
+    expect(event.context.thunderid.ssr.selfFlows).toBeNull();
   });
 
   // ── Org-scoped base URL resolution ────────────────────────────────────────

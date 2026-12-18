@@ -1,7 +1,7 @@
 // Copyright 2025 The ThunderID Authors
 // SPDX-License-Identifier: Apache-2.0
 
-import {User, UpdateMeProfileConfig, AttributeSchema} from '@thunderid/browser';
+import {User, UpdateMeProfileConfig, AttributeSchema, SelfFlows} from '@thunderid/browser';
 import {Context, createContext} from 'react';
 
 /**
@@ -12,6 +12,11 @@ export interface UserContextProps {
   onUpdateProfile: (payload: User) => void;
   profile: User | null;
   revalidateProfile: () => Promise<void>;
+  /**
+   * Handles of the self-service flows the server names in GET /users/me/meta (`flows`), or `null` when
+   * they were not read.
+   */
+  selfFlows?: SelfFlows | null;
   updateProfile: (
     requestConfig: UpdateMeProfileConfig,
     sessionId?: string,
@@ -27,6 +32,7 @@ const UserContext: Context<UserContextProps | null> = createContext<null | UserC
   onUpdateProfile: () => null,
   profile: null,
   revalidateProfile: () => null as unknown as Promise<void>,
+  selfFlows: null,
   updateProfile: () => null as unknown as Promise<{data: {user: User}; error: string; success: boolean}>,
   userSchema: null,
 });

@@ -5,6 +5,7 @@ import type {
   ResourceInvalidator,
   ApiFetcher,
   AttributeSchema,
+  SelfFlows,
   CurrentOrganizationUnit,
   Project,
   SwitchOrganizationUnitOptions,
@@ -173,6 +174,11 @@ export interface UserContextValue {
   profile: Readonly<Ref<UserProfile | null>>;
   /** Refetch the user profile from the server. */
   revalidateProfile: () => Promise<void>;
+  /**
+   * Handles of the self-service flows the server names in GET /users/me/meta (`flows`), or `null` when
+   * they were not read.
+   */
+  selfFlows?: Readonly<Ref<SelfFlows | null>>;
   /** Update the user profile. Accepts the standard update request config (PUT /users/me). */
   updateProfile?: (
     requestConfig: UpdateMeProfileConfig,

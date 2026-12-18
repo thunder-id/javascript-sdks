@@ -29,6 +29,14 @@ export const getUserProfileStateKey = (vendor?: string): string => `${getVendorP
 export const getUserSchemaStateKey = (vendor?: string): string => `${getVendorPrefix(vendor)}:user-schema`;
 
 /**
+ * Shared `useState` key for the SSR-hydrated self-service flow handles (`SelfFlows | null`) from
+ * the same `/users/me/meta` response as the user schema.
+ *
+ * Must stay in sync across `runtime/plugins/thunderid.ts` and `runtime/components/ThunderIDRoot.ts`.
+ */
+export const getSelfFlowsStateKey = (vendor?: string): string => `${getVendorPrefix(vendor)}:self-flows`;
+
+/**
  * Shared `useState` key for the SSR-hydrated flow metadata (`FlowMetadataResponse | null`).
  *
  * Must stay in sync across the same three files as {@link getAuthStateKey}.

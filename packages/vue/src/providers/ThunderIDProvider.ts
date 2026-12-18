@@ -5,6 +5,7 @@ import {createResourceInvalidator} from '@thunderid/browser';
 import {
   type ApiFetcher,
   AttributeSchema,
+  SelfFlows,
   type CurrentOrganizationUnit,
   type SwitchOrganizationUnitOptions,
   ThunderIDAPIError,
@@ -221,6 +222,7 @@ const ThunderIDProvider: Component = defineComponent({
     const user: ShallowRef<any | null> = shallowRef<any | null>(null);
     const userProfile: ShallowRef<UserProfile | null> = shallowRef<UserProfile | null>(null);
     const userSchema: Ref<Record<string, AttributeSchema> | null> = ref<Record<string, AttributeSchema> | null>(null);
+    const selfFlows: ShallowRef<SelfFlows | null> = shallowRef<SelfFlows | null>(null);
     const currentOrganizationUnit: ShallowRef<CurrentOrganizationUnit | null> =
       shallowRef<CurrentOrganizationUnit | null>(null);
     const projectState: CurrentProjectState = useCurrentProjectState(vendor);
@@ -296,11 +298,14 @@ const ThunderIDProvider: Component = defineComponent({
             } else {
               userSchema.value = null;
             }
+            selfFlows.value = metaRes?.flows ?? null;
           } catch {
             userSchema.value = null;
+            selfFlows.value = null;
           }
         } else {
           userSchema.value = null;
+          selfFlows.value = null;
         }
 
         user.value = profileData;
@@ -628,6 +633,7 @@ const ThunderIDProvider: Component = defineComponent({
                               revalidateProfile: async (): Promise<void> => {
                                 await updateSession();
                               },
+                              selfFlows: selfFlows.value,
                               userSchema: userSchema.value,
                             },
                             {

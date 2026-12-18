@@ -9,6 +9,7 @@ import {
   ThunderIDRuntimeError,
   createPackageComponentLogger,
   isVerifiableAttribute,
+  resolveAttributeVerificationFlowHandle,
   resolveResourceEndpoint,
   startCase,
 } from '@thunderid/browser';
@@ -31,15 +32,17 @@ export type VerifyAttributeProps = Omit<BaseVerifyAttributeProps, 'onInitialize'
    */
   attribute: string;
   /**
-   * Handle of the `SELF` flow to run. Defaults to the server's shipped
-   * `default-self-attribute-verification-flow`.
+   * Handle of the `SELF` flow to run. Defaults to the flow the server names in `GET /users/me/meta`
+   * (`flows.attributeVerification.handle`), or to the server's shipped `default-self-attribute-verification-flow`
+   * when it names none.
    */
   flowHandle?: string;
 };
 
 /**
  * VerifyAttribute verifies one of the signed-in user's attributes, such as their email address,
- * by running a self attribute verification flow, named by `flowHandle`. The flow picks the email or
+ * by running a self attribute verification flow: the one named by `flowHandle`, else the one the server
+ * names in `GET /users/me/meta`, else the shipped one. The flow picks the email or
  * mobile path from the attribute's type, sends a code or a link to the attribute's current value,
  * and the component renders the steps it describes; for a link it shows a Done action that calls
  * `onDone`. Every request carries the user's access token. Once the server records the verification,
@@ -63,13 +66,13 @@ export type VerifyAttributeProps = Omit<BaseVerifyAttributeProps, 'onInitialize'
 const VerifyAttribute: FC<VerifyAttributeProps> = ({
   attribute,
   attributeDisplayName,
-  flowHandle = AttributeVerificationConstants.DEFAULT_FLOW_HANDLE,
+  flowHandle = undefined,
   onComplete,
   onDone,
   ...rest
 }: VerifyAttributeProps): ReactElement => {
   const {baseUrl, endpoints, instanceId, isInitialized, isLoading} = useThunderID();
-  const {revalidateProfile, userSchema} = useUser();
+  const {revalidateProfile, selfFlows, userSchema} = useUser();
 
   const flowExecuteUrl: string = resolveResourceEndpoint('flowExecute', {endpoints}) ?? `${baseUrl}/flow/execute`;
 
@@ -120,10 +123,10 @@ const VerifyAttribute: FC<VerifyAttributeProps> = ({
 
     return execute({
       flowType: EmbeddedFlowType.Self,
-      handle: flowHandle,
+      handle: resolveAttributeVerificationFlowHandle(flowHandle, selfFlows),
       inputs: {[AttributeVerificationConstants.ATTRIBUTE_INPUT]: attribute},
     });
-  }, [execute, attribute, flowHandle, userSchema]);
+  }, [execute, attribute, flowHandle, selfFlows, userSchema]);
 
   return (
     <BaseVerifyAttribute
