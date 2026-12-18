@@ -27,7 +27,13 @@ import NuxtAPIRoutes from '../constants/NuxtAPIRoutes';
 import type {ThunderIDAuthState, ThunderIDNuxtConfig, ThunderIDSSRData} from '../types';
 import fetchManagementFromServer from '../utils/fetchManagementFromServer';
 import switchOrganizationUnitOnServer from '../utils/switchOrganizationUnitOnServer';
-import {getAuthStateKey, getFlowMetaStateKey, getUserProfileStateKey, getUserSchemaStateKey} from '../utils/stateKeys';
+import {
+  getAuthStateKey,
+  getFlowMetaStateKey,
+  getPreferencesOverrideStateKey,
+  getUserProfileStateKey,
+  getUserSchemaStateKey,
+} from '../utils/stateKeys';
 import type {NuxtApp} from '#app';
 import {defineNuxtPlugin, useState, useRequestEvent, useRuntimeConfig, navigateTo, refreshNuxtData} from '#app';
 
@@ -117,6 +123,9 @@ export default defineNuxtPlugin((nuxtApp: NuxtApp) => {
   // Seeded from `event.context[vendor].flowMeta` (written unconditionally by the thunderid-ssr
   // Nitro plugin, regardless of sign-in state) so `FlowMetaProvider` can skip its own initial
   // client-side fetch — see `runtime/components/ThunderIDRoot.ts`.
+  const preferencesOverrideState: Ref<ThunderIDNuxtConfig['preferences'] | undefined> = useState<
+    ThunderIDNuxtConfig['preferences'] | undefined
+  >(getPreferencesOverrideStateKey(vendor), () => undefined);
   const flowMetaState: Ref<FlowMetadataResponse | null> = useState<FlowMetadataResponse | null>(
     getFlowMetaStateKey(vendor),
     () => null,
@@ -325,7 +334,17 @@ export default defineNuxtPlugin((nuxtApp: NuxtApp) => {
     isSignedIn,
     organizationHandle: publicConfig.organizationHandle,
     platform: undefined,
-    reInitialize: async () => false,
+    // The configuration lives on the server, so only preferences can change here. The root provider
+    // applies them on top of the configured ones, and they replace those of an earlier call.
+    reInitialize: async (config: Partial<ThunderIDNuxtConfig>): Promise<boolean> => {
+      const {preferences: nextPreferences, ...rest} = config ?? {};
+
+      if (Object.keys(rest).length > 0) return false;
+
+      preferencesOverrideState.value = nextPreferences;
+
+      return true;
+    },
     scopes: publicConfig.scopes,
     signIn,
     signInOptions: undefined,

@@ -1,6 +1,7 @@
 // Copyright 2026 The ThunderID Authors
 // SPDX-License-Identifier: Apache-2.0
 
+import {ThunderIDDevtools} from '@thunderid/devtools/nextjs';
 import {ThunderIDProvider} from '@thunderid/nextjs/server';
 import type {Metadata} from 'next';
 import {ReactElement, ReactNode} from 'react';
@@ -36,6 +37,7 @@ const RootLayout = ({children}: {children: ReactNode}): ReactElement => (
           <TopBar baseUrl={getConfigSummary().baseUrl} />
           {children}
         </div>
+        <ThunderIDDevtools />
       </ThunderIDProvider>
     </body>
   </html>

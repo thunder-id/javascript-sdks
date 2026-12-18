@@ -1,13 +1,28 @@
 // Copyright 2025 The ThunderID Authors
 // SPDX-License-Identifier: Apache-2.0
 
-import {generateFlattenedUserProfile} from '@thunderid/browser';
+import {deepMerge, generateFlattenedUserProfile} from '@thunderid/browser';
 import type {AttributeSchema, FlowMetadataResponse, UpdateMeProfileConfig, User, UserProfile} from '@thunderid/node';
 import {FlowMetaProvider, FlowProvider, I18nProvider, ThemeProvider, UserProvider} from '@thunderid/vue';
-import {defineComponent, h, type Component, type Ref, type SetupContext, type VNode} from 'vue';
+import {
+  computed,
+  defineComponent,
+  h,
+  type Component,
+  type ComputedRef,
+  type Ref,
+  type SetupContext,
+  type VNode,
+} from 'vue';
 import NuxtAPIRoutes from '../constants/NuxtAPIRoutes';
 import type {ThunderIDAuthState, ThunderIDNuxtConfig} from '../types';
-import {getAuthStateKey, getFlowMetaStateKey, getUserProfileStateKey, getUserSchemaStateKey} from '../utils/stateKeys';
+import {
+  getAuthStateKey,
+  getFlowMetaStateKey,
+  getPreferencesOverrideStateKey,
+  getUserProfileStateKey,
+  getUserSchemaStateKey,
+} from '../utils/stateKeys';
 import {useState, useRuntimeConfig} from '#imports';
 
 /**
@@ -72,8 +87,16 @@ const ThunderIDRoot: Component = defineComponent({
     // Gate flags — mirror the same checks in thunderid-ssr.ts so client props
     // always agree with what the Nitro plugin decided to fetch server-side.
     const shouldFetchProfile: boolean = prefs?.user?.fetchUserProfile !== false;
-    // Defaults to 'class' so it dynamically detects theme classes (e.g. .dark) on document.documentElement.
-    const themeMode: string = prefs?.theme?.mode ?? 'class';
+    // Preferences given to `reInitialize` at runtime, applied on top of the configured ones.
+    const preferencesOverride: Ref<ThunderIDNuxtConfig['preferences'] | undefined> = useState<
+      ThunderIDNuxtConfig['preferences'] | undefined
+    >(getPreferencesOverrideStateKey(vendor), () => undefined);
+    const livePrefs: ComputedRef<ThunderIDNuxtConfig['preferences'] | undefined> = computed(() =>
+      // An unset runtime config value is not always an object, so only an object is merged into.
+      preferencesOverride.value
+        ? deepMerge(prefs && typeof prefs === 'object' ? prefs : {}, preferencesOverride.value)
+        : prefs,
+    );
 
     // ── Callbacks ──────────────────────────────────────────────────────────
 
@@ -167,7 +190,7 @@ const ThunderIDRoot: Component = defineComponent({
     return (): VNode =>
       h(
         I18nProvider,
-        {preferences: prefs?.i18n},
+        {preferences: livePrefs.value?.i18n},
         {
           default: (): VNode =>
             h(
@@ -178,7 +201,10 @@ const ThunderIDRoot: Component = defineComponent({
                   h(
                     ThemeProvider,
                     {
-                      mode: themeMode as any,
+                      // Defaults to 'class' so it detects theme classes (e.g. .dark) on document.documentElement.
+                      mode: (livePrefs.value?.theme?.mode ?? 'class') as any,
+                      // Only a theme set at runtime is passed, so a configured one behaves as before.
+                      theme: preferencesOverride.value?.theme?.overrides,
                     },
                     {
                       default: (): VNode =>
