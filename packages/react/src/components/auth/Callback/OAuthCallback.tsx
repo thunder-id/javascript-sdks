@@ -4,6 +4,7 @@
 import {navigate as browserNavigate, getVendorPrefix} from '@thunderid/browser';
 import {FC, useContext, useEffect, useRef} from 'react';
 import ThunderIDContext from '../../../contexts/ThunderID/ThunderIDContext';
+import {OAUTH_CALLBACK_ERROR} from '../../../utils/oauth';
 
 /**
  * Props for Callback component
@@ -90,22 +91,8 @@ export const OAuthCallback: FC<OAuthCallbackProps> = ({onNavigate, onError}: OAu
         }
 
         const storedData: string | null = sessionStorage.getItem(`${vendor}_oauth_${state}`);
+        // A provider error is forwarded only for a state this tab issued, since the sign-in page ends the flow with it.
         if (!storedData) {
-          // If state not found, might be an error callback - try to handle gracefully
-          if (oauthError) {
-            const errorMsg: string = errorDescription || oauthError || 'OAuth authentication failed';
-            const err: Error = new Error(errorMsg);
-            onError?.(err);
-
-            const params: URLSearchParams = new URLSearchParams();
-            params.set('error', oauthError);
-            if (errorDescription) {
-              params.set('error_description', errorDescription);
-            }
-
-            navigate(`/?${params.toString()}`);
-            return;
-          }
           throw new Error('Invalid OAuth state - possible CSRF attack');
         }
 
@@ -162,7 +149,7 @@ export const OAuthCallback: FC<OAuthCallbackProps> = ({onNavigate, onError}: OAu
 
         // Redirect back with OAuth error format
         const params: URLSearchParams = new URLSearchParams();
-        params.set('error', 'callback_error');
+        params.set('error', OAUTH_CALLBACK_ERROR);
         params.set('error_description', errorMessage);
 
         navigate(`${returnPath}?${params.toString()}`);

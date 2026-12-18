@@ -82,6 +82,20 @@ describe('OAuthCallback', () => {
     );
   });
 
+  it('does not forward a provider error for a state this tab did not issue', async () => {
+    const onError: any = vi.fn();
+    const onNavigate: any = vi.fn();
+    window.history.replaceState({}, '', '/callback?error=access_denied&state=invalid-state');
+
+    render(<OAuthCallback onError={onError} onNavigate={onNavigate} />);
+
+    await waitFor(() => {
+      expect(onNavigate).toHaveBeenCalledWith(
+        '/?error=callback_error&error_description=Invalid+OAuth+state+-+possible+CSRF+attack',
+      );
+    });
+  });
+
   it('navigates with error and cleans up state if state is expired', async () => {
     const onError: any = vi.fn();
     const onNavigate: any = vi.fn();

@@ -381,6 +381,8 @@ const translations: I18nTranslations = {
   'errors.signin.components.not.available': 'साइन-इन फॉर्म फिलहाल उपलब्ध नहीं है। कृपया बाद में पुनः प्रयास करें।',
   'errors.signin.timeout': 'स्टेप पूरा करने के लिए दिया गया समय खत्म हो गया है।',
   'errors.signin.session.expired': 'आपका सत्र समाप्त हो गया है। कृपया एप्लिकेशन पर वापस जाएँ और फिर से साइन इन करें।',
+  'errors.signin.federated.failure': 'पहचान प्रदाता के साथ साइन इन पूरा नहीं हुआ। कृपया फिर से प्रयास करें।',
+  'errors.signin.callback.invalid': 'यह साइन इन लिंक अब मान्य नहीं है। कृपया फिर से शुरू करें।',
 
   /* |---------------------------------------------------------------| */
   /* |                        Flow Expiry                            | */
