@@ -1,3 +1,12 @@
+## 1.31.3
+
+### 🐛 Bug Fixes
+
+- Send the OAuth state back with the federated callback code by @Sadeesha-Sath in
+  https://github.com/thunder-id/javascript-sdks/pull/227
+
+**Full Changelog**: https://github.com/thunder-id/javascript-sdks/compare/nuxt/v1.31.2...nuxt/v1.31.3
+
 ## 1.31.2
 
 No changes to this SDK since nuxt/v1.31.1.

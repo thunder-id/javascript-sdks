@@ -1,3 +1,11 @@
+## 1.33.2
+
+Released because it depends on @thunderid/react, which this release also updates.
+
+No changes to this SDK since nextjs/v1.33.1.
+
+**Full Changelog**: https://github.com/thunder-id/javascript-sdks/compare/nextjs/v1.33.1...nextjs/v1.33.2
+
 ## 1.33.1
 
 No changes to this SDK since nextjs/v1.33.0.
