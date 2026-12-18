@@ -40,6 +40,11 @@ overrides:
   brace-expansion@1: 1.1.21
   brace-expansion@2: 2.1.7
   brace-expansion@5: 5.0.12
+  # JUSTIFICATION: Fixes GHSA-ghv9-86vm-4v8m (critical) / GHSA-m6qr-m48x-3xhh / GHSA-w3gc-668g-rf8f,
+  # command and argument injection on Windows through crafted arguments, patched in 7.1.1.
+  # Transitive via `@thunderid/eslint-plugin` > `@typescript-eslint/eslint-plugin` > `eslint` and
+  # other dev tooling that still declares `^7.0.x`. Backported from main on 2026-12-18.
+  cross-spawn@7: 7.1.2
   # JUSTIFICATION: Fixes GHSA-j22f-vq7h-c4qm / GHSA-mcm9-63f2-9j32 / GHSA-x5rw-q4pp-hg5g /
   # GHSA-r9w8-h9r3-54w4 — devalue `stringify`/`uneval` serializing shared memory, quadratic expansion
   # of repeated primitive strings in `uneval`, and an unhandled rejection from `stringifyAsync`.
@@ -60,6 +65,13 @@ overrides:
   # `@nuxt/devtools` > `@vue/devtools-core` > `nanoid`.
   nanoid@3: 3.3.18
   nanoid@5: 5.1.16
+  # JUSTIFICATION: Fixes the node-forge 1.4.0 highs (GHSA-7wch-p9px-956x, GHSA-jc66-7q78-782g,
+  # GHSA-8hrf-8g6f-7xwp, GHSA-hqq3-7jhf-c5jx, GHSA-5x38-2vff-x55p, GHSA-2g46-22mc-6gwp,
+  # GHSA-6qrw-m8cv-hcxf, GHSA-rhr8-3pm8-cq29), all patched in node-forge >=1.4.1. Transitive via
+  # packages/nuxt's `@nuxt/module-builder` > `@nuxt/cli` > `listhen` > `node-forge`, which only
+  # makes keys and self-signed certificates for the local HTTPS dev server. Backported from main
+  # on 2026-12-18.
+  node-forge: 1.4.2
   # JUSTIFICATION: Fixes GHSA-qx2v-qp2m-jg93 (XSS via unescaped `</style>` in stringify output),
   # GHSA-6g55-p6wh-862q / GHSA-r28c-9q8g-f849 / GHSA-fxqj-rqcc-2cmp (arbitrary file read via
   # attacker-controlled `sourceMappingURL`). Transitive via packages/nextjs and
@@ -102,27 +114,46 @@ overrides:
   # crashes, an unbounded-decompression DoS, and a mapHas/filesFilter stack-overflow DoS. Transitive
   # via packages/nuxt and samples/nuxt/quickstart's SSR build tooling
   # (`nuxt` > `@nuxt/nitro-server` > `nitropack` > `@vercel/nft` > `@mapbox/node-pre-gyp` > `tar`).
-  # `@mapbox/node-pre-gyp`@latest already depends on `tar: ^7.4.0`, which permits 7.5.21 — this pin
-  # can likely be dropped once nitropack/@vercel/nft's own lockfile entries are refreshed.
-  tar: 7.5.21
+  # Raised from 7.5.21 to 8.0.5 on 2026-12-18 for the further node-tar highs that main took on
+  # 2026-12-02, most of them fixed only in 8.x (GHSA-7c32-79xj-j3jp needs >=8.0.2,
+  # GHSA-ph3c-p786-j4rp >=7.5.24). tar 8 needs Node >=22 and keeps its CommonJS build, so
+  # `@mapbox/node-pre-gyp`'s `require('tar')` still loads it. Drop the pin once
+  # `@mapbox/node-pre-gyp` moves to tar 8.
+  tar: 8.0.5
   # JUSTIFICATION: Fixes GHSA-587h-7wmj-h5pm (2026-10-21), where launch-editor's `fs.existsSync()`
   # existence check can be bypassed on Windows; it needs launch-editor >=2.14.2 and vite >=6.4.4 /
   # >=7.3.7 / >=8.2.4. Transitive via packages/nuxt's `@nuxt/devtools` > `launch-editor`, the
   # samples' `vite: ^6.3.5`, nuxt's vite 7 and the vite 8 that pnpm auto-installs for `vitest`'s
   # peer range. On main these came from `pnpm update` plus a `vite@8` pin; on this 1.0.x
   # maintenance branch they are all pinned, so the lockfile doesn't drift.
+  # The vite pins were raised on 2026-12-18 to 6.4.6 / 7.3.8 / 8.2.6 for GHSA-p4f5-76q4-ffq7
+  # (critical), where a network-exposed dev server permits remote code execution.
   launch-editor: 2.14.2
-  vite@6: 6.4.4
-  vite@7: 7.3.7
-  vite@8: 8.2.4
+  vite@6: 6.4.6
+  vite@7: 7.3.8
+  vite@8: 8.2.6
+  # JUSTIFICATION: Fixes GHSA-37g9-w4hg-h9qr, high; ws needs >=8.23.0. Transitive via the test
+  # tooling (`@thunderid/eslint-plugin` > `@vitest/eslint-plugin` > `vitest` > `jsdom` and
+  # `@vitest/browser` > `ws`). Backported from main on 2026-12-18.
+  ws@8: 8.23.1
   # The pins below backport fixes that main picked up through lockfile refreshes or head-dependency
   # bumps. On this 1.0.x maintenance branch they are pinned instead, so the lockfile doesn't drift
   # and the SDKs' own dependency ranges stay as released. None of them affects what the published
   # SDKs install for consumers; they are all reached through devDependencies, the samples or the
   # E2E suite.
+  # JUSTIFICATION: Fixes GHSA-965c-763c-88jm (critical) / GHSA-r4xp-prcw-77qf (better-auth), which
+  # need >=1.7.7. A devDependency of packages/better-auth and samples/integrations/better-auth; the
+  # SDK's `better-auth: >=1.7.0` peer range already allows the patched release. As on main, the
+  # provider config drops the `accountIssuer` that 1.7.7+ removed and requires verified ID tokens.
+  better-auth: 1.7.13
   # JUSTIFICATION: Fixes GHSA-jqcg-44mw-7w3h (critical, proxy-addr). Transitive via
   # packages/express and samples/express/quickstart's `express` > `proxy-addr`.
   proxy-addr: 2.0.8
+  # JUSTIFICATION: Fixes GHSA-2rq8-3rm6-2w8f / GHSA-qhgm-jj2j-75wj / GHSA-x8j4-g9rr-8j87
+  # (react-router), which need >=7.18.5. A devDependency of packages/react-router (through the
+  # catalog, raised to 7.18.7 with this pin) and samples/react/quickstart; the SDK's
+  # `react-router: >=6.30.1` peer range is unchanged.
+  react-router@7: 7.18.7
   # JUSTIFICATION: Fixes GHSA-p6vx-979v-rg4c (critical) / GHSA-jp82-f5mq-hwhp (seroval). Transitive
   # via packages/tanstack-router's `@tanstack/react-router` > `@tanstack/router-core` (declares
   # `seroval: ^1.4.2`) and the nuxt package/sample's `nuxt`.
@@ -191,7 +222,7 @@ catalog:
   buffer: 6.0.3
   core-js: 3.42.0
   cross-fetch: 4.1.0
-  dompurify: 3.4.17
+  dompurify: 3.5.1
   eslint: 9.39.4
   fast-sha256: 1.3.0
   jose: 6.2.3
@@ -203,7 +234,7 @@ catalog:
   randombytes: 2.1.0
   react: 19.2.3
   react-dom: 19.2.3
-  react-router: 7.18.2
+  react-router: 7.18.7
   rimraf: 6.1.3
   rolldown: 1.0.0-beta.45
   secure-random-bytes: 5.0.1
