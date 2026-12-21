@@ -4,6 +4,18 @@
 import {ThunderIDRuntimeError, navigate, getVendorPrefix} from '@thunderid/browser';
 
 /**
+ * The `error` a callback is forwarded with when it fails the SDK's own checks, as opposed to an error the
+ * identity provider returned.
+ */
+export const OAUTH_CALLBACK_ERROR = 'callback_error';
+
+/**
+ * The session storage key that holds a provider error the callback checked against a state this tab issued, so the
+ * sign-in page submits only an error the callback forwarded.
+ */
+export const getCheckedProviderErrorKey = (vendor?: string): string => `${getVendorPrefix(vendor)}_oauth_checked_error`;
+
+/**
  * Initiates OAuth redirect with CSRF protection.
  * Generates random state, stores return path in sessionStorage, and redirects to OAuth provider.
  *

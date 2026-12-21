@@ -384,6 +384,8 @@ const translations: I18nTranslations = {
   'errors.signin.timeout': 'ステップを完了するために許可された時間が経過しました。',
   'errors.signin.session.expired':
     'セッションの有効期限が切れました。アプリケーションに戻って、もう一度サインインしてください。',
+  'errors.signin.federated.failure': 'IDプロバイダーでのサインインが完了しませんでした。もう一度お試しください。',
+  'errors.signin.callback.invalid': 'このサインインリンクは無効になりました。最初からやり直してください。',
 
   /* |---------------------------------------------------------------| */
   /* |                        Flow Expiry                            | */

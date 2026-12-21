@@ -38,7 +38,7 @@ import {
   resolveFlowError,
 } from '../../../utils/flowTransformer';
 import isConsentApprovalBlocked from '../../../utils/isConsentApprovalBlocked';
-import {initiateOAuthRedirect} from '../../../utils/oauth';
+import {getCheckedProviderErrorKey, initiateOAuthRedirect, OAUTH_CALLBACK_ERROR} from '../../../utils/oauth';
 import {handlePasskeyAuthentication, handlePasskeyRegistration, passkeyFailureInputs} from '../../../utils/passkey';
 import removeUrlParams from '../../../utils/removeUrlParams';
 
@@ -381,6 +381,8 @@ const SignIn: FC<SignInProps> = ({
     isActive: false,
   });
   const initializationAttemptedRef: any = useRef(false);
+  // The identity provider's error from a callback this tab started, held until it can be submitted to the flow.
+  const pendingProviderErrorRef = useRef<EmbeddedSignInFlowRequest | null>(null);
   const oauthCodeProcessedRef: any = useRef(false);
   const passkeyProcessedRef: any = useRef(false);
   // Deadline this component has already auto-submitted for, so a re-run of the timeout effect
@@ -557,6 +559,21 @@ const SignIn: FC<SignInProps> = ({
       'react',
     );
 
+  const invalidCallbackError: FlowErrorBuilder = (translate) =>
+    new ThunderIDRuntimeError(
+      translate('errors.signin.callback.invalid') || 'This sign-in link is no longer valid. Please start again.',
+      'SIGN_IN_ERROR',
+      'react',
+    );
+
+  const federatedFailureError: FlowErrorBuilder = (translate) =>
+    new ThunderIDRuntimeError(
+      translate('errors.signin.federated.failure') ||
+        'Sign-in with the identity provider did not complete. Please try again.',
+      'SIGN_IN_ERROR',
+      'react',
+    );
+
   /**
    * Marks the flow as expired. Unless the flow is started again in place, the error follows from the expiry,
    * set by the effect below; once already expired, it is set again here since a new submission clears it.
@@ -589,25 +606,17 @@ const SignIn: FC<SignInProps> = ({
     } else if (returnTarget && noFlowReason === 'stale') {
       handleFlowExpired();
     } else if (returnTarget) {
-      setError(
-        new ThunderIDRuntimeError(
-          'Either executionId or applicationId is required for authentication',
-          'SIGN_IN_ERROR',
-          'react',
-        ),
-      );
+      setError(invalidCallbackError(t));
     }
   }, [noFlowReason, afterFlowExpiredUrl, returnTarget]);
 
   /**
-   * Handle OAuth error from URL parameters.
+   * Handle an OAuth error from URL parameters that has no flow to end.
    * Clears flow state, creates error, and cleans up URL.
    */
-  const handleOAuthError = (error: string, errorDescription: string | null): void => {
+  const handleOAuthError = (error: string): void => {
     clearFlowState();
-    const errorMessage: any = errorDescription || `OAuth error: ${error}`;
-    const err: any = new ThunderIDRuntimeError(errorMessage, 'SIGN_IN_ERROR', 'react');
-    setError(err);
+    setError(error === OAUTH_CALLBACK_ERROR ? invalidCallbackError : federatedFailureError);
     cleanupOAuthUrlParams(true);
   };
 
@@ -862,7 +871,24 @@ const SignIn: FC<SignInProps> = ({
 
     // Check for OAuth error in URL
     if (urlParams.error) {
-      handleOAuthError(urlParams.error, urlParams.errorDescription);
+      // A provider error the callback checked for this tab's flow is submitted to it, so the flow ends the sign-in and
+      // tells the application.
+      const storedExecutionId: string | null = sessionStorage.getItem(`${vendor}_execution_id`);
+      const checkedProviderError: string | null = sessionStorage.getItem(getCheckedProviderErrorKey(vendor));
+      sessionStorage.removeItem(getCheckedProviderErrorKey(vendor));
+      if (storedExecutionId && checkedProviderError === urlParams.error && urlParams.error !== OAUTH_CALLBACK_ERROR) {
+        oauthCodeProcessedRef.current = true;
+        pendingProviderErrorRef.current = {
+          executionId: storedExecutionId,
+          inputs: {
+            error: urlParams.error,
+            ...(urlParams.errorDescription && {error_description: urlParams.errorDescription}),
+          },
+        };
+        cleanupOAuthUrlParams(true);
+        return;
+      }
+      handleOAuthError(urlParams.error);
       return;
     }
 
@@ -1070,6 +1096,17 @@ const SignIn: FC<SignInProps> = ({
       setIsSubmitting(false);
     }
   };
+
+  // Submits a held provider error once the challenge token is restored, which the flow requires.
+  useEffect(() => {
+    const pending: EmbeddedSignInFlowRequest | null = pendingProviderErrorRef.current;
+    if (!pending || !isInitialized || !isStorageReady || isLoading) {
+      return;
+    }
+    pendingProviderErrorRef.current = null;
+    setExecutionId(pending.executionId ?? null);
+    void handleSubmit(pending);
+  }, [isInitialized, isStorageReady, isLoading]);
 
   /**
    * Handle step timeout if configured in additionalData.
