@@ -1,6 +1,6 @@
 {
   "name": "@thunderid/express",
-  "version": "1.28.1",
+  "version": "1.28.2",
   "description": "Express.js SDK for ThunderID",
   "keywords": [
     "thunderid",

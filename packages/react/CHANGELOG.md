@@ -1,3 +1,17 @@
+## 1.37.0
+
+### 🚀 Features
+
+- Start the self attribute verification flow the server names by @PasinduYeshan in
+  https://github.com/thunder-id/javascript-sdks/pull/225
+
+### 🐛 Bug Fixes
+
+- Send the OAuth state back with the federated callback code by @Sadeesha-Sath in
+  https://github.com/thunder-id/javascript-sdks/pull/227
+
+**Full Changelog**: https://github.com/thunder-id/javascript-sdks/compare/react/v1.36.1...react/v1.37.0
+
 ## 1.36.1
 
 ### 🐛 Bug Fixes

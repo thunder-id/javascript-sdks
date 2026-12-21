@@ -1,3 +1,17 @@
+## 1.34.0
+
+### 🚀 Features
+
+- Start the self attribute verification flow the server names by @PasinduYeshan in
+  https://github.com/thunder-id/javascript-sdks/pull/225
+
+### 🐛 Bug Fixes
+
+- Send the OAuth state back with the federated callback code by @Sadeesha-Sath in
+  https://github.com/thunder-id/javascript-sdks/pull/227
+
+**Full Changelog**: https://github.com/thunder-id/javascript-sdks/compare/vue/v1.33.1...vue/v1.34.0
+
 ## 1.33.1
 
 ### 🐛 Bug Fixes

@@ -1,3 +1,12 @@
+## 1.34.0
+
+### 🚀 Features
+
+- Start the self attribute verification flow the server names by @PasinduYeshan in
+  https://github.com/thunder-id/javascript-sdks/pull/225
+
+**Full Changelog**: https://github.com/thunder-id/javascript-sdks/compare/nextjs/v1.33.1...nextjs/v1.34.0
+
 ## 1.33.1
 
 No changes to this SDK since nextjs/v1.33.0.
