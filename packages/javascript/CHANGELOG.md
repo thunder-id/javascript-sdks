@@ -1,3 +1,12 @@
+## 1.36.0
+
+### 🚀 Features
+
+- Start the self attribute verification flow the server names by @PasinduYeshan in
+  https://github.com/thunder-id/javascript-sdks/pull/225
+
+**Full Changelog**: https://github.com/thunder-id/javascript-sdks/compare/javascript/v1.35.0...javascript/v1.36.0
+
 ## 1.35.0
 
 ### 🚀 Features
