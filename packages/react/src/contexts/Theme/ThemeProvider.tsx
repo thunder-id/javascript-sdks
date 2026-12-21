@@ -106,11 +106,10 @@ const ThemeProvider: FC<PropsWithChildren<ThemeProviderProps>> = ({
   // Follow a change of mode after mount, such as a host app's own color scheme toggle.
   const [seededMode, setSeededMode] = useState<ThemeMode | undefined>(mode);
 
+  // A mode taken away again goes back to the server's default, as if it had never been set.
   if (mode !== seededMode) {
     setSeededMode(mode);
-    if (mode !== undefined) {
-      setColorScheme(getInitialColorScheme());
-    }
+    setColorScheme(getInitialColorScheme());
   }
 
   // When mode is unset, sync the color scheme with the server default once flow meta loads.

@@ -472,3 +472,71 @@ describe('ThunderIDProvider callback while signed in', () => {
     expect(mocks.client.clearSession).not.toHaveBeenCalled();
   });
 });
+
+describe('ThunderIDProvider reInitialize', () => {
+  type Context = ReturnType<typeof useThunderID>;
+
+  function Probe({onContext}: {onContext: (context: Context) => void}): ReactElement {
+    const context: Context = useThunderID();
+
+    useEffect(() => {
+      onContext(context);
+    });
+
+    return <div data-testid="mode">{context.preferences?.theme?.mode ?? 'unset'}</div>;
+  }
+
+  const renderWithProbe = async (): Promise<{context: () => Context}> => {
+    const captured: {current?: Context} = {};
+
+    render(
+      <ThunderIDProvider
+        baseUrl="https://localhost:8090"
+        clientId="test-client"
+        preferences={{resolveFromMeta: false, theme: {direction: 'rtl'}}}
+      >
+        <Probe
+          onContext={(context: Context): void => {
+            captured.current = context;
+          }}
+        />
+      </ThunderIDProvider>,
+    );
+    await waitFor(() => expect(captured.current).toBeDefined());
+
+    return {context: (): Context => captured.current!};
+  };
+
+  it('applies preferences on top of the provider’s own, without re-initializing the client', async () => {
+    const {context} = await renderWithProbe();
+
+    await context().reInitialize({preferences: {theme: {mode: 'dark'}}});
+
+    await waitFor(() => expect(screen.getByTestId('mode').textContent).toBe('dark'));
+    await waitFor(() =>
+      expect(context().preferences).toEqual({resolveFromMeta: false, theme: {direction: 'rtl', mode: 'dark'}}),
+    );
+    expect(mocks.client.reInitialize).not.toHaveBeenCalled();
+  });
+
+  it('replaces the preferences of an earlier call, so an empty object removes them', async () => {
+    const {context} = await renderWithProbe();
+
+    await context().reInitialize({preferences: {theme: {mode: 'dark'}}});
+    await waitFor(() => expect(screen.getByTestId('mode').textContent).toBe('dark'));
+
+    await context().reInitialize({preferences: {}});
+
+    await waitFor(() => expect(screen.getByTestId('mode').textContent).toBe('unset'));
+    await waitFor(() => expect(context().preferences).toEqual({resolveFromMeta: false, theme: {direction: 'rtl'}}));
+  });
+
+  it('re-initializes the client with the rest of the configuration, and not the preferences', async () => {
+    const {context} = await renderWithProbe();
+
+    await context().reInitialize({preferences: {theme: {mode: 'dark'}}, scopes: 'openid email'});
+
+    expect(mocks.client.reInitialize).toHaveBeenCalledWith({scopes: 'openid email'});
+    await waitFor(() => expect(screen.getByTestId('mode').textContent).toBe('dark'));
+  });
+});

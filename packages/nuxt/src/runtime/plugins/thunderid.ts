@@ -2,6 +2,7 @@
 // SPDX-License-Identifier: Apache-2.0
 
 import {
+  deepMerge,
   getRedirectBasedSignUpUrl,
   getTokenPermissions,
   OrganizationUnitSwitchErrorCodes,
@@ -30,6 +31,7 @@ import fetchManagementFromServer from '../utils/fetchManagementFromServer';
 import {
   getAuthStateKey,
   getFlowMetaStateKey,
+  getPreferencesOverrideStateKey,
   getSelfFlowsStateKey,
   getUserProfileStateKey,
   getUserSchemaStateKey,
@@ -67,6 +69,7 @@ export default defineNuxtPlugin((nuxtApp: NuxtApp) => {
     endpoints?: ThunderIDNuxtConfig['endpoints'];
     management?: boolean;
     organizationHandle?: string;
+    preferences?: ThunderIDNuxtConfig['preferences'];
     scopes: string | string[];
     signInUrl?: string;
     signUpUrl?: string;
@@ -80,6 +83,7 @@ export default defineNuxtPlugin((nuxtApp: NuxtApp) => {
     endpoints?: ThunderIDNuxtConfig['endpoints'];
     management?: boolean;
     organizationHandle?: string;
+    preferences?: ThunderIDNuxtConfig['preferences'];
     scopes: string | string[];
     signInUrl?: string;
     signUpUrl?: string;
@@ -125,6 +129,9 @@ export default defineNuxtPlugin((nuxtApp: NuxtApp) => {
   // Seeded from `event.context[vendor].flowMeta` (written unconditionally by the thunderid-ssr
   // Nitro plugin, regardless of sign-in state) so `FlowMetaProvider` can skip its own initial
   // client-side fetch — see `runtime/components/ThunderIDRoot.ts`.
+  const preferencesOverrideState: Ref<ThunderIDNuxtConfig['preferences'] | undefined> = useState<
+    ThunderIDNuxtConfig['preferences'] | undefined
+  >(getPreferencesOverrideStateKey(vendor), () => undefined);
   const flowMetaState: Ref<FlowMetadataResponse | null> = useState<FlowMetadataResponse | null>(
     getFlowMetaStateKey(vendor),
     () => null,
@@ -334,7 +341,26 @@ export default defineNuxtPlugin((nuxtApp: NuxtApp) => {
     isSignedIn,
     organizationHandle: publicConfig.organizationHandle,
     platform: undefined,
-    reInitialize: async () => false,
+    // What the root provider applies: the configured preferences with any set at runtime on top.
+    get preferences(): ThunderIDNuxtConfig['preferences'] {
+      const configured: ThunderIDNuxtConfig['preferences'] = publicConfig.preferences;
+      const override: ThunderIDNuxtConfig['preferences'] = preferencesOverrideState.value;
+
+      if (!override) return configured;
+
+      return deepMerge(configured && typeof configured === 'object' ? configured : {}, override);
+    },
+    // The configuration lives on the server, so only preferences can change here. The root provider
+    // applies them on top of the configured ones, and they replace those of an earlier call.
+    reInitialize: async (config: Partial<ThunderIDNuxtConfig>): Promise<boolean> => {
+      const {preferences: nextPreferences, ...rest} = config ?? {};
+
+      if (Object.keys(rest).length > 0) return false;
+
+      preferencesOverrideState.value = nextPreferences;
+
+      return true;
+    },
     scopes: publicConfig.scopes,
     signIn,
     signInOptions: undefined,
@@ -345,6 +371,7 @@ export default defineNuxtPlugin((nuxtApp: NuxtApp) => {
     signUpUrl: publicConfig.signUpUrl,
     storage: undefined,
     user,
+    vendor,
   });
 
   // ── 5. Register ThunderIDRoot + install Vue plugin in delegated mode ─────

@@ -35,6 +35,14 @@
       "logo": "browser"
     },
     {
+      "name": "packages/devtools",
+      "alt": "ThunderID DevTools",
+      "eyebrow": "Developer tools",
+      "title": "ThunderID <accent>DevTools</accent>",
+      "desc": "A development-only panel for viewing and changing the ThunderID SDK configuration from the running app. Theme, language, connection and more.",
+      "logo": "thunderid"
+    },
+    {
       "name": "packages/express",
       "alt": "ThunderID Express SDK",
       "eyebrow": "Official SDK",
