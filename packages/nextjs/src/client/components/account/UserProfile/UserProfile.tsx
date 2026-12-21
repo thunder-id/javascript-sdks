@@ -3,7 +3,7 @@
 
 'use client';
 
-import {AttributeVerificationConstants, deepMerge, User} from '@thunderid/node';
+import {deepMerge, User} from '@thunderid/node';
 import {
   BaseUserProfile,
   BaseUserProfileProps,
@@ -22,8 +22,9 @@ import VerifyAttribute from '../VerifyAttribute/VerifyAttribute';
  */
 export type UserProfileProps = Omit<BaseUserProfileProps, 'user' | 'profile' | 'flattenedProfile'> & {
   /**
-   * Handle of the `SELF` flow that verifies an attribute. Defaults to the server's shipped
-   * `default-self-attribute-verification-flow`.
+   * Handle of the `SELF` flow that verifies an attribute. Defaults to the flow the server names in
+   * `GET /users/me/meta` (`flows.attributeVerification.handle`), or to the server's shipped
+   * `default-self-attribute-verification-flow` when it names none.
    */
   verificationFlowHandle?: string;
 };
@@ -54,7 +55,7 @@ export type UserProfileProps = Omit<BaseUserProfileProps, 'user' | 'profile' | '
 const UserProfile: FC<UserProfileProps> = ({
   preferences,
   editable = true,
-  verificationFlowHandle = AttributeVerificationConstants.DEFAULT_FLOW_HANDLE,
+  verificationFlowHandle,
   ...rest
 }: UserProfileProps): ReactElement => {
   const {preferences: contextPreferences} = useThunderID();

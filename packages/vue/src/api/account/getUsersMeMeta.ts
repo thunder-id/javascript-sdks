@@ -9,9 +9,10 @@ import {
   GetUsersMeMetaConfig as BaseGetUsersMeMetaConfig,
   UsersMeMetaResponse,
   AttributeSchema,
+  SelfFlows,
 } from '@thunderid/browser';
 
-export type {AttributeSchema, UsersMeMetaResponse};
+export type {AttributeSchema, SelfFlows, UsersMeMetaResponse};
 
 /**
  * Configuration for the getUsersMeMeta request (Vue-specific)

@@ -43,9 +43,31 @@ export interface GetUsersMeMetaConfig extends Omit<RequestInit, 'method' | 'head
 }
 
 /**
+ * A `SELF` flow the server names for a self-service task.
+ */
+export interface SelfFlow {
+  /**
+   * Handle to start the flow with.
+   */
+  handle: string;
+}
+
+/**
+ * The `SELF` flows the server names for self-service tasks, returned by GET /users/me/meta.
+ * A task the server names no flow for is left out.
+ */
+export interface SelfFlows {
+  /**
+   * The flow that verifies one of the user's attributes, such as their email address.
+   */
+  attributeVerification?: SelfFlow;
+}
+
+/**
  * Response structure for GET /users/me/meta
  */
 export interface UsersMeMetaResponse {
+  flows?: SelfFlows;
   schema?: Record<string, AttributeSchema>;
 }
 

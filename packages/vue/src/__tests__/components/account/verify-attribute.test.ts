@@ -5,6 +5,7 @@ import {
   EmbeddedFlowComponent,
   EmbeddedSelfFlowResponse,
   EmbeddedSelfFlowStatus,
+  SelfFlows,
   getDefaultI18nBundles,
   substituteTranslationParams,
 } from '@thunderid/browser';
@@ -633,6 +634,7 @@ describe('VerifyAttribute', () => {
     thunderID: Record<string, unknown> = {},
     slots: Record<string, unknown> = {},
     schemaRef: Ref<Record<string, unknown> | null> = ref(schema),
+    selfFlows: SelfFlows | null = null,
   ): VueWrapper =>
     mount(VerifyAttribute, {
       global: {
@@ -652,6 +654,7 @@ describe('VerifyAttribute', () => {
             onUpdateProfile: vi.fn(),
             profile: ref(null),
             revalidateProfile,
+            selfFlows: ref(selfFlows),
             userSchema: schemaRef,
           } as unknown as UserContextValue,
         },
@@ -701,6 +704,43 @@ describe('VerifyAttribute', () => {
     expect((mockExecute.mock.calls[0][0] as {payload: {handle: string}}).payload.handle).toBe(
       'email-link-verification',
     );
+  });
+
+  describe('flow handle from /users/me/meta', () => {
+    const startedHandle = (): unknown => (mockExecute.mock.calls[0][0] as {payload: {handle: string}}).payload.handle;
+
+    it('starts the flow the server names when the app names none', async () => {
+      mountVerify({attribute: 'workEmail'}, userSchema, {}, {}, ref(userSchema), {
+        attributeVerification: {handle: 'email-link-self-verification'},
+      });
+      await settle();
+
+      expect(mockExecute).toHaveBeenCalledTimes(1);
+      expect(startedHandle()).toBe('email-link-self-verification');
+    });
+
+    it('starts the flow the app names over the one the server names', async () => {
+      mountVerify(
+        {attribute: 'workEmail', flowHandle: 'email-link-verification'},
+        userSchema,
+        {},
+        {},
+        ref(userSchema),
+        {
+          attributeVerification: {handle: 'email-link-self-verification'},
+        },
+      );
+      await settle();
+
+      expect(startedHandle()).toBe('email-link-verification');
+    });
+
+    it('starts the shipped flow when the server names none', async () => {
+      mountVerify({attribute: 'workEmail'}, userSchema, {}, {}, ref(userSchema), {});
+      await settle();
+
+      expect(startedHandle()).toBe('default-self-attribute-verification-flow');
+    });
   });
 
   it('names the attribute with a readable name without a schema display name', async () => {

@@ -5,6 +5,7 @@
 
 import {
   AttributeSchema,
+  SelfFlows,
   EmbeddedFlowExecuteRequestConfig,
   FlowMetadataResponse,
   generateFlattenedUserProfile,
@@ -66,6 +67,10 @@ export type ThunderIDClientProviderProps = Partial<Omit<ThunderIDProviderProps, 
     isSignedIn: boolean;
     organizationHandle: ThunderIDContextProps['organizationHandle'];
     refreshToken: () => Promise<RefreshResult>;
+    /**
+     * Self-service flow handles from `/users/me/meta`, read server-side with the schema.
+     */
+    selfFlows?: SelfFlows | null;
     signIn: ThunderIDContextProps['signIn'];
     signOut: ThunderIDContextProps['signOut'];
     signUp: ThunderIDContextProps['signUp'];
@@ -95,6 +100,7 @@ const ThunderIDClientProvider: FC<PropsWithChildren<ThunderIDClientProviderProps
   user: _user,
   userProfile: _userProfile,
   userSchema: _userSchema = null,
+  selfFlows: _selfFlows = null,
   updateProfile,
   applicationId,
   organizationHandle,
@@ -109,6 +115,7 @@ const ThunderIDClientProvider: FC<PropsWithChildren<ThunderIDClientProviderProps
   const [user, setUser] = useState<User | null>(_user);
   const [userProfile, setUserProfile] = useState<UserProfile>(_userProfile);
   const [userSchema, setUserSchema] = useState<Record<string, AttributeSchema> | null>(_userSchema);
+  const [selfFlows, setSelfFlows] = useState<SelfFlows | null>(_selfFlows);
 
   useEffect(() => {
     setUserProfile(_userProfile);
@@ -117,6 +124,10 @@ const ThunderIDClientProvider: FC<PropsWithChildren<ThunderIDClientProviderProps
   useEffect(() => {
     setUserSchema(_userSchema);
   }, [_userSchema]);
+
+  useEffect(() => {
+    setSelfFlows(_selfFlows);
+  }, [_selfFlows]);
 
   useEffect(() => {
     setUser(_user);
@@ -543,6 +554,7 @@ const ThunderIDClientProvider: FC<PropsWithChildren<ThunderIDClientProviderProps
                 <UserProvider
                   profile={userProfile}
                   userSchema={userSchema}
+                  selfFlows={selfFlows}
                   onUpdateProfile={handleProfileUpdate}
                   revalidateProfile={revalidateProfile}
                   updateProfile={updateProfile}

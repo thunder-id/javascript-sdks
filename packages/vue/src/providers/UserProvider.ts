@@ -1,7 +1,7 @@
 // Copyright 2025 The ThunderID Authors
 // SPDX-License-Identifier: Apache-2.0
 
-import {AttributeSchema, UpdateMeProfileConfig, User, UserProfile} from '@thunderid/browser';
+import {AttributeSchema, SelfFlows, UpdateMeProfileConfig, User, UserProfile} from '@thunderid/browser';
 import {
   computed,
   defineComponent,
@@ -28,6 +28,7 @@ interface UserProviderProps {
   onUpdateProfile: ((payload: User) => void) | undefined;
   profile: UserProfile | null;
   revalidateProfile: () => Promise<void>;
+  selfFlows?: SelfFlows | null;
   updateProfile:
     | ((
         requestConfig: UpdateMeProfileConfig,
@@ -46,6 +47,8 @@ const UserProvider: Component = defineComponent({
     profile: {default: null, type: Object as PropType<UserProfile | null>},
     /** Re-fetch the user profile from the server. */
     revalidateProfile: {default: async () => {}, type: Function as PropType<() => Promise<void>>},
+    /** Self-service flow handles from `/users/me/meta`. */
+    selfFlows: {default: null, type: Object as PropType<SelfFlows | null>},
     /** Update the user profile via PUT. */
     updateProfile: {
       default: undefined,
@@ -66,12 +69,14 @@ const UserProvider: Component = defineComponent({
     const userSchemaRef: Ref<Record<string, AttributeSchema> | null> = computed(
       () => (props.profile as any)?.userSchema ?? props.userSchema ?? null,
     );
+    const selfFlowsRef: Ref<SelfFlows | null> = computed(() => props.selfFlows ?? null);
 
     const context: UserContextValue = {
       flattenedProfile: flattenedProfileRef as unknown as Readonly<Ref<User | null>>,
       onUpdateProfile: props.onUpdateProfile ?? ((): void => {}),
       profile: profileRef as unknown as Readonly<Ref<UserProfile | null>>,
       revalidateProfile: props.revalidateProfile,
+      selfFlows: selfFlowsRef as unknown as Readonly<Ref<SelfFlows | null>>,
       updateProfile: props.updateProfile,
       userSchema: userSchemaRef as unknown as Readonly<Ref<Record<string, AttributeSchema> | null>>,
     };

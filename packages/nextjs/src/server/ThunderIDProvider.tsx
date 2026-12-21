@@ -6,6 +6,7 @@
 import {
   ThunderIDRuntimeError,
   AttributeSchema,
+  SelfFlows,
   FlowMetadataResponse,
   FlowMetaType,
   IdToken,
@@ -133,6 +134,7 @@ const ThunderIDServerProviderContent: FC<PropsWithChildren<ThunderIDServerProvid
     profile: {},
   };
   let userSchema: Record<string, AttributeSchema> | null = null;
+  let selfFlows: SelfFlows | null = null;
 
   const resolvedPreferences = {
     ...config?.preferences,
@@ -177,7 +179,7 @@ const ThunderIDServerProviderContent: FC<PropsWithChildren<ThunderIDServerProvid
           success: boolean;
         } = await getUserProfileAction(sessionId);
         const userSchemaResponse: {
-          data: {userSchema: Record<string, AttributeSchema> | null};
+          data: {selfFlows: SelfFlows | null; userSchema: Record<string, AttributeSchema> | null};
           error: string | null;
           success: boolean;
         } = await getUserSchemaAction(sessionId);
@@ -185,6 +187,7 @@ const ThunderIDServerProviderContent: FC<PropsWithChildren<ThunderIDServerProvid
         user = userResponse.data?.user || {};
         userProfile = userProfileResponse.data?.userProfile ?? userProfile;
         userSchema = userSchemaResponse.data?.userSchema ?? null;
+        selfFlows = userSchemaResponse.data?.selfFlows ?? null;
       } catch (error) {
         logger.warn('[ThunderIDServerProvider] Failed to fetch user profile from /users/me:', error?.toString());
       }
@@ -223,6 +226,7 @@ const ThunderIDServerProviderContent: FC<PropsWithChildren<ThunderIDServerProvid
       user={user}
       userProfile={userProfile}
       userSchema={userSchema}
+      selfFlows={selfFlows}
       updateProfile={updateUserProfileAction}
       isSignedIn={signedIn}
     >

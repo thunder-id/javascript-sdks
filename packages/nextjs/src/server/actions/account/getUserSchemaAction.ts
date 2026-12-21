@@ -3,24 +3,29 @@
 
 'use server';
 
-import {AttributeSchema} from '@thunderid/node';
+import {AttributeSchema, SelfFlows, UsersMeMetaResponse} from '@thunderid/node';
 import getClient from '../../getClient';
 
 /**
  * Server action to get the user attribute schema from `/users/me/meta`.
  * Used to render profile fields dynamically (labels, required/regex validation)
- * instead of falling back to raw, unlabeled attribute keys.
+ * instead of falling back to raw, unlabeled attribute keys. The same response names the self-service
+ * flows (`selfFlows`) the account components start.
  */
 const getUserSchemaAction = async (
   sessionId: string,
-): Promise<{data: {userSchema: Record<string, AttributeSchema> | null}; error: string | null; success: boolean}> => {
+): Promise<{
+  data: {selfFlows: SelfFlows | null; userSchema: Record<string, AttributeSchema> | null};
+  error: string | null;
+  success: boolean;
+}> => {
   try {
     const client = getClient();
-    const userSchema: Record<string, AttributeSchema> | null = await client.getUserSchema(sessionId);
-    return {data: {userSchema}, error: null, success: true};
-  } catch (error) {
+    const meta: UsersMeMetaResponse | null = await client.getUserMeta(sessionId);
+    return {data: {selfFlows: meta?.flows ?? null, userSchema: meta?.schema ?? null}, error: null, success: true};
+  } catch {
     return {
-      data: {userSchema: null},
+      data: {selfFlows: null, userSchema: null},
       error: 'Failed to get user schema',
       success: false,
     };
