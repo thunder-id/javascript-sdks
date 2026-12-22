@@ -167,12 +167,16 @@ class ThunderIDJavaScriptClient<T = Config> implements ThunderIDClient<T> {
       this.instanceIdValue = instanceId;
     }
 
-    const storageKey: string = getStorageScope(this.instanceIdValue, clientId, (fullConfig as any).applicationId);
     const vendor = (fullConfig as any).vendor ?? VendorConstants.VENDOR_PREFIX;
+    const createStorageManager = (scopeApplicationId?: string): StorageManager<T> =>
+      new StorageManager<T>(getStorageScope(this.instanceIdValue, clientId, scopeApplicationId), store, vendor);
+    const useStorageManager = (storageManager: StorageManager<T>): void => {
+      this.storageManager = storageManager;
+      this.authHelper = new AuthenticationHelper(storageManager, this.cryptoHelper);
+    };
 
-    this.storageManager = new StorageManager<T>(storageKey, store, vendor);
     this.cryptoHelper = new IsomorphicCrypto(this.cryptoUtils);
-    this.authHelper = new AuthenticationHelper(this.storageManager, this.cryptoHelper);
+    useStorageManager(createStorageManager((fullConfig as any).applicationId));
     this.configProvider = async (): Promise<AuthClientConfig<T>> => this.storageManager.getConfigData();
     this.oidcProviderMetaDataProvider = async (): Promise<OIDCDiscoveryApiResponse> =>
       this.storageManager.loadOpenIDProviderConfiguration();
@@ -181,11 +185,15 @@ class ThunderIDJavaScriptClient<T = Config> implements ThunderIDClient<T> {
     let resolvedApplicationId: string | undefined = applicationId;
 
     if (applicationId) {
-      await this.storageManager.setPersistedData({applicationId});
+      // Kept outside the application's own scope, where a page load that does not name the application, such as
+      // the return from a federated sign-in, can find it.
+      await createStorageManager().setPersistedData({applicationId});
     } else {
       const persistedData: TemporaryStore = await this.storageManager.getPersistedData();
       if (persistedData?.['applicationId']) {
         resolvedApplicationId = persistedData['applicationId'] as string;
+        // Continue with the data stored for that application, such as the challenge token of its flow.
+        useStorageManager(createStorageManager(resolvedApplicationId));
       }
     }
 

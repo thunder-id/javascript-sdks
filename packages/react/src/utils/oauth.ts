@@ -5,12 +5,15 @@ import {ThunderIDRuntimeError, navigate, getVendorPrefix} from '@thunderid/brows
 
 /**
  * Initiates OAuth redirect with CSRF protection.
- * Generates random state, stores return path in sessionStorage, and redirects to OAuth provider.
+ * Stores the return path in sessionStorage under the request's state, and redirects to the OAuth provider.
+ * The server checks the state it put in the URL when the callback returns it, so that state is kept. A URL
+ * without one gets a random state, which the callback needs to find the return path.
  *
  * @param redirectURL - OAuth authorization URL from the server
  * @param vendor - Vendor/brand namespace used to prefix the sessionStorage key. Defaults to `'thunderid'`.
+ * @param callbackPath - Path the callback returns to. Defaults to the current path.
  */
-export function initiateOAuthRedirect(redirectURL: string, vendor?: string): void {
+export function initiateOAuthRedirect(redirectURL: string, vendor?: string, callbackPath?: string): void {
   const redirectUrlObj: URL = new URL(redirectURL);
 
   if (redirectUrlObj.protocol !== 'https:' && redirectUrlObj.protocol !== 'http:') {
@@ -23,13 +26,13 @@ export function initiateOAuthRedirect(redirectURL: string, vendor?: string): voi
   }
 
   const basePath: string = document.querySelector('base')?.getAttribute('href') || '';
-  let returnPath: string = window.location.pathname;
+  let returnPath: string = callbackPath ?? window.location.pathname;
 
-  if (basePath && returnPath.startsWith(basePath)) {
+  if (callbackPath === undefined && basePath && returnPath.startsWith(basePath)) {
     returnPath = returnPath.slice(basePath.length) || '/';
   }
 
-  const state: string = crypto.randomUUID();
+  const state: string = redirectUrlObj.searchParams.get('state') || crypto.randomUUID();
 
   sessionStorage.setItem(
     `${getVendorPrefix(vendor)}_oauth_${state}`,
@@ -39,7 +42,9 @@ export function initiateOAuthRedirect(redirectURL: string, vendor?: string): voi
     }),
   );
 
-  redirectUrlObj.searchParams.set('state', state);
+  if (!redirectUrlObj.searchParams.get('state')) {
+    redirectUrlObj.searchParams.set('state', state);
+  }
 
   navigate(redirectUrlObj.toString());
 }

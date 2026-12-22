@@ -138,6 +138,43 @@ describe('ThunderIDJavaScriptClient', () => {
       expect(config['tokenValidation'].idToken.validateIssuer).toBe(true);
     });
 
+    it('should find the data of an application again when a later page load does not name it', async () => {
+      const first = new ThunderIDJavaScriptClient(store, {} as any);
+      await first.initialize({applicationId: 'app-1', baseUrl: 'https://example.com'} as any);
+      await (first as any).storageManager.setTemporaryDataParameter('challengeToken', 'challenge-1');
+      await (first as any).storageManager.setFlowAuthId('exec-1', 'auth-1');
+
+      const second = new ThunderIDJavaScriptClient(store, {} as any);
+      await second.initialize({baseUrl: 'https://example.com'} as any);
+
+      expect((await getStoredConfig(second))['applicationId']).toBe('app-1');
+      expect(await (second as any).storageManager.getTemporaryDataParameter('challengeToken')).toBe('challenge-1');
+      expect(await (second as any).storageManager.getFlowAuthId('exec-1')).toBe('auth-1');
+    });
+
+    it('should use the application of the latest page load that named one', async () => {
+      for (const applicationId of ['app-1', 'app-2']) {
+        const client = new ThunderIDJavaScriptClient(store, {} as any);
+        await client.initialize({applicationId, baseUrl: 'https://example.com'} as any);
+        await (client as any).storageManager.setTemporaryDataParameter('challengeToken', `challenge-${applicationId}`);
+      }
+
+      const client = new ThunderIDJavaScriptClient(store, {} as any);
+      await client.initialize({baseUrl: 'https://example.com'} as any);
+
+      expect(await (client as any).storageManager.getTemporaryDataParameter('challengeToken')).toBe('challenge-app-2');
+    });
+
+    it('should not apply a remembered application to a client with a client id', async () => {
+      const first = new ThunderIDJavaScriptClient(store, {} as any);
+      await first.initialize({applicationId: 'app-1', baseUrl: 'https://example.com'} as any);
+
+      const second = new ThunderIDJavaScriptClient(store, {} as any);
+      await second.initialize({baseUrl: 'https://example.com', clientId: 'test-client'} as any);
+
+      expect((await getStoredConfig(second))['applicationId']).toBeUndefined();
+    });
+
     it('should set explicit fields (applicationId, scope) at highest precedence', async () => {
       const client = new ThunderIDJavaScriptClient(store, {} as any);
 

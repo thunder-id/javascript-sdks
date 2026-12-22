@@ -20,12 +20,25 @@ describe('initiateOAuthRedirect', () => {
     sessionStorage.clear();
   });
 
-  it('redirects to an https URL with a fresh state', () => {
+  it('keeps the state the URL already has and stores the return path under it', () => {
+    const redirectURL = 'https://idp.example.com/authorize?client_id=c-1&state=server-state';
+
+    initiateOAuthRedirect(redirectURL, 'thunderid');
+
+    expect(navigate).toHaveBeenCalledWith(redirectURL);
+    expect(sessionStorage.length).toBe(1);
+    expect(JSON.parse(sessionStorage.getItem('thunderid_oauth_server-state') ?? '{}')).toEqual(
+      expect.objectContaining({path: window.location.pathname}),
+    );
+  });
+
+  it('adds a fresh state to a URL that has none', () => {
     initiateOAuthRedirect('https://idp.example.com/authorize?client_id=c-1', 'thunderid');
 
     const target: URL = new URL(vi.mocked(navigate).mock.calls[0][0]);
     expect(target.origin + target.pathname).toBe('https://idp.example.com/authorize');
     expect(target.searchParams.get('state')).toBeTruthy();
+    expect(sessionStorage.getItem(`thunderid_oauth_${target.searchParams.get('state')}`)).not.toBeNull();
     expect(sessionStorage.length).toBe(1);
   });
 
