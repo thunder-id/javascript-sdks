@@ -318,7 +318,7 @@ describe('DeviceGrant', () => {
     expect(screen.getByTestId('flow-result')).toHaveTextContent('failure');
   });
 
-  it('continues the stored execution with the OAuth callback code and nonce', async () => {
+  it('continues the stored execution with the OAuth callback code, nonce and state', async () => {
     window.history.replaceState({}, '', '/device?code=provider-code&nonce=provider-nonce&state=oauth-state');
     sessionStorage.setItem('test-vendor_device_grant_execution_id', 'execution-callback');
     storageState.temporaryData = {challengeToken: 'challenge-restored'};
@@ -337,7 +337,7 @@ describe('DeviceGrant', () => {
         payload: {
           challengeToken: 'challenge-restored',
           executionId: 'execution-callback',
-          inputs: {code: 'provider-code', nonce: 'provider-nonce'},
+          inputs: {code: 'provider-code', nonce: 'provider-nonce', state: 'oauth-state'},
         },
         sessionStore: storageManager,
       }),

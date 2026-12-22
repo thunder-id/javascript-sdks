@@ -413,6 +413,21 @@ const SignIn: Component = defineComponent({
       }
     };
 
+    /**
+     * Restores the challenge token persisted before an OAuth redirect, unless a step already returned one.
+     */
+    const restoreChallengeToken = async (): Promise<void> => {
+      if (!import.meta.client || challengeTokenRef.current) return;
+      try {
+        const tempData: any = await getStorageManager?.()?.getTemporaryData?.();
+        if (tempData?.challengeToken && !challengeTokenRef.current) {
+          challengeTokenRef.current = tempData.challengeToken as string;
+        }
+      } catch {
+        // Ignore — the flow will re-fetch a fresh challengeToken from the next response.
+      }
+    };
+
     // ── Flow completion — establishes redirect via afterSignInUrl ──────────
     // The Nuxt `signIn()` composable synthesizes `{authData: {}, flowStatus:
     // Complete}` once the server has consumed the flow assertion and set the
@@ -448,18 +463,7 @@ const SignIn: Component = defineComponent({
       // A new flow does not inherit the previous flow's field errors.
       serverFieldErrors.value = null;
 
-      // Restore any challenge token persisted before an OAuth redirect.
-      if (import.meta.client) {
-        try {
-          const sm = getStorageManager?.();
-          const tempData: any = await sm?.getTemporaryData?.();
-          if (tempData?.challengeToken) {
-            challengeTokenRef.current = tempData.challengeToken as string;
-          }
-        } catch {
-          // Ignore — the flow will re-fetch a fresh challengeToken from the next response.
-        }
-      }
+      await restoreChallengeToken();
 
       if (urlParams.authId) {
         const sm = getStorageManager?.();
@@ -514,6 +518,7 @@ const SignIn: Component = defineComponent({
                 await sm.setSessionStateDataParameter('authId', urlParams.authId);
               }
             }
+            await setChallengeToken(response.challengeToken ?? null);
             initiateOAuthRedirect(redirectURL, vendor);
             return;
           }
@@ -641,6 +646,9 @@ const SignIn: Component = defineComponent({
         flowErrorSource.value = null;
         serverFieldErrors.value = null;
 
+        // The callback of a federated sign-in submits as soon as the SDK is ready, ahead of any other restore.
+        await restoreChallengeToken();
+
         const response: EmbeddedSignInFlowResponse = (await signIn({
           executionId: effectiveExecutionId,
           ...(challengeTokenRef.current ? {challengeToken: challengeTokenRef.current} : {}),
@@ -660,6 +668,7 @@ const SignIn: Component = defineComponent({
                 await sm.setSessionStateDataParameter('authId', urlParams.authId);
               }
             }
+            await setChallengeToken(response.challengeToken ?? null);
             initiateOAuthRedirect(redirectURL, vendor);
             return;
           }
