@@ -72,7 +72,7 @@ export interface OAuthCallbackPayload {
   inputs: {
     code: string;
     nonce?: string;
-    state?: string;
+    state: string;
   };
 }
 
@@ -141,9 +141,19 @@ export function useOAuthCallback({
       return;
     }
 
+    // The server puts a state in every request it sends to a provider, and compares it only when one comes back.
+    if (!state) {
+      oauthCodeProcessedRef.current = true;
+      if (tokenValidationAttemptedRef) {
+        tokenValidationAttemptedRef.current = true;
+      }
+      onError?.(new Error('Missing OAuth state parameter.'));
+      cleanupUrlParams();
+      return;
+    }
+
     const storedExecutionId: string | null = sessionStorage.getItem(executionIdStorageKey);
-    const executionIdToUse: string | null =
-      currentExecutionId || storedExecutionId || executionIdFromUrl || state || null;
+    const executionIdToUse: string | null = currentExecutionId || storedExecutionId || executionIdFromUrl || state;
 
     if (!executionIdToUse) {
       oauthCodeProcessedRef.current = true;
@@ -171,7 +181,7 @@ export function useOAuthCallback({
           inputs: {
             code,
             ...(nonce && {nonce}),
-            ...(state && {state}),
+            state,
           },
         };
 
