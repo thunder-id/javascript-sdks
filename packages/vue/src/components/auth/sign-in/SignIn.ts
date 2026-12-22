@@ -223,6 +223,21 @@ const SignIn: Component = defineComponent({
       }
     };
 
+    /**
+     * Restores the challenge token persisted before an OAuth redirect, unless a step already returned one.
+     */
+    const restoreChallengeToken = async (): Promise<void> => {
+      if (challengeTokenRef.current) return;
+      try {
+        const tempData: any = await getStorageManager()?.getTemporaryData?.();
+        if (tempData?.challengeToken && !challengeTokenRef.current) {
+          challengeTokenRef.current = tempData.challengeToken as string;
+        }
+      } catch {
+        // Ignore — the flow will re-fetch a fresh challengeToken from the next response.
+      }
+    };
+
     // ── Flow initialization ───────────────────────────────────────────────
 
     const initializeFlow = async (): Promise<void> => {
@@ -275,6 +290,7 @@ const SignIn: Component = defineComponent({
                 await sm.setHybridDataParameter('authId', urlParams.authId);
               }
             }
+            await setChallengeToken(response.challengeToken ?? null);
             initiateOAuthRedirect(redirectURL, vendor);
             return;
           }
@@ -364,6 +380,9 @@ const SignIn: Component = defineComponent({
         isSubmitting.value = true;
         flowError.value = null;
 
+        // The callback of a federated sign-in submits as soon as the SDK is ready, ahead of any other restore.
+        await restoreChallengeToken();
+
         const response: EmbeddedSignInFlowResponse = (await signIn({
           executionId: effectiveExecutionId,
           ...(challengeTokenRef.current ? {challengeToken: challengeTokenRef.current} : {}),
@@ -383,6 +402,7 @@ const SignIn: Component = defineComponent({
                 await sm.setHybridDataParameter('authId', urlParams.authId);
               }
             }
+            await setChallengeToken(response.challengeToken ?? null);
             initiateOAuthRedirect(redirectURL, vendor);
             return;
           }
@@ -587,17 +607,7 @@ const SignIn: Component = defineComponent({
     onMounted(async () => {
       const urlParams: UrlParams = getUrlParams();
 
-      // Restore any challenge token persisted before an OAuth redirect.
-      try {
-        const sm = getStorageManager();
-        const tempData: any = await sm?.getTemporaryData?.();
-        if (tempData?.challengeToken) {
-          challengeTokenRef.current = tempData.challengeToken as string;
-        }
-      } catch {
-        // Ignore — the flow will re-fetch a fresh challengeToken from the next response.
-      }
-
+      await restoreChallengeToken();
       if (urlParams.authId) {
         const sm = getStorageManager();
         if (sm) {

@@ -4,6 +4,10 @@
 import {defineConfig} from 'vitest/config';
 
 export default defineConfig({
+  define: {
+    // Unset, as outside a Nuxt build, unless a test stubs the global to run the browser-only code.
+    'import.meta.client': 'globalThis.__NUXT_CLIENT__',
+  },
   resolve: {
     alias: {
       // Provide a bare-minimum #app alias so unit tests that import from it
