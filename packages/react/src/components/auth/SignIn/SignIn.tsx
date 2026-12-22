@@ -407,7 +407,7 @@ const SignIn: FC<SignInProps> = ({
   };
 
   /**
-   * Restore any challenge token persisted before an OAuth redirect.
+   * Restore the challenge token this page's flow persisted before an OAuth redirect.
    * Waits for SDK initialization before reading from storage.
    */
   useEffect(() => {
@@ -416,9 +416,13 @@ const SignIn: FC<SignInProps> = ({
     (async (): Promise<void> => {
       try {
         const storageManager: any = await getStorageManager();
-        const tempData: any = await storageManager?.getTemporaryData();
-        if (tempData?.challengeToken) {
-          challengeTokenRef.current = tempData.challengeToken as string;
+        const executionIdToRestore: string | null =
+          getUrlParams().executionId || sessionStorage.getItem(`${vendor}_execution_id`);
+        const storedToken: string | undefined = executionIdToRestore
+          ? await storageManager?.getFlowChallengeToken(executionIdToRestore)
+          : undefined;
+        if (storedToken) {
+          challengeTokenRef.current = storedToken;
         }
       } finally {
         setIsStorageReady(true);
@@ -427,19 +431,18 @@ const SignIn: FC<SignInProps> = ({
   }, [isInitialized]);
 
   /**
-   * Updates challengeTokenRef immediately (stale-closure safe) and persists via
-   * the provider's StorageManager so the token survives OAuth redirects.
+   * Updates challengeTokenRef immediately (stale-closure safe) and persists the token
+   * for its flow via the provider's StorageManager, so it survives OAuth redirects.
    */
-  const setChallengeToken = async (challengeToken: string | null): Promise<void> => {
+  const setChallengeToken = async (
+    challengeToken: string | null,
+    executionId: string | null | undefined,
+  ): Promise<void> => {
     challengeTokenRef.current = challengeToken;
     try {
       const storageManager: any = await getStorageManager();
-      if (storageManager) {
-        if (challengeToken) {
-          await storageManager.setTemporaryDataParameter('challengeToken', challengeToken);
-        } else {
-          await storageManager.removeTemporaryDataParameter('challengeToken');
-        }
+      if (storageManager && executionId) {
+        await storageManager.setFlowChallengeToken(executionId, challengeToken);
       }
     } catch {
       logger.warn('Failed to persist challenge token in storage.');
@@ -458,7 +461,7 @@ const SignIn: FC<SignInProps> = ({
     setComponents([]);
     setAdditionalData({});
     setIsFlowInitialized(false);
-    await setChallengeToken(null);
+    await setChallengeToken(null, executionIdToClear);
     await clearAuthId(executionIdToClear);
     setIsTimeoutDisabled(false);
     // Reset refs to allow new flows to start properly
@@ -622,7 +625,7 @@ const SignIn: FC<SignInProps> = ({
         if (response.executionId) {
           setExecutionId(response.executionId);
         }
-        await setChallengeToken(response.challengeToken ?? null);
+        await setChallengeToken(response.challengeToken ?? null, response.executionId);
 
         const urlParams: any = getUrlParams();
         await handleAuthId(urlParams.authId, response.executionId);
@@ -655,7 +658,7 @@ const SignIn: FC<SignInProps> = ({
       if (response.executionId) {
         // Recoverable: session still alive. Show inline error without firing onError.
         setExecutionId(response.executionId);
-        await setChallengeToken(response.challengeToken ?? null);
+        await setChallengeToken(response.challengeToken ?? null, response.executionId);
         setIsFlowInitialized(true);
         setFlowErrorSource(response);
         return true;
@@ -679,7 +682,7 @@ const SignIn: FC<SignInProps> = ({
       const completedExecutionId: string | null =
         response.executionId || currentExecutionId || sessionStorage.getItem(`${vendor}_execution_id`);
       setExecutionId(null);
-      await setChallengeToken(null);
+      await setChallengeToken(null, completedExecutionId);
       setIsFlowInitialized(false);
       sessionStorage.removeItem(`${vendor}_execution_id`);
       await clearAuthId(completedExecutionId);
@@ -766,6 +769,7 @@ const SignIn: FC<SignInProps> = ({
           // application to start one, the page has no flow, as a bookmarked URL opened in a new tab does.
           if (isStaleSession && !effectiveApplicationId) {
             setExecutionId(null);
+            await setChallengeToken(null, resumeExecutionId);
             await clearAuthId(resumeExecutionId);
             setNoFlowReason('stale');
             return;
@@ -777,6 +781,7 @@ const SignIn: FC<SignInProps> = ({
 
           if (isStaleSession) {
             setExecutionId(null);
+            await setChallengeToken(null, resumeExecutionId);
             await clearAuthId(resumeExecutionId);
             response = (await signIn({
               applicationId: effectiveApplicationId,
@@ -826,7 +831,7 @@ const SignIn: FC<SignInProps> = ({
         meta,
       );
 
-      await setChallengeToken(response.challengeToken ?? null);
+      await setChallengeToken(response.challengeToken ?? null, response.executionId);
 
       if (normalizedExecutionId && normalizedComponents) {
         setExecutionId(normalizedExecutionId);
@@ -994,7 +999,7 @@ const SignIn: FC<SignInProps> = ({
         // Reset passkey processed ref to allow processing
         passkeyProcessedRef.current = false;
 
-        await setChallengeToken(response.challengeToken ?? null);
+        await setChallengeToken(response.challengeToken ?? null, response.executionId || effectiveExecutionId);
 
         // Set passkey state to trigger the passkey
         setPasskeyState({
@@ -1029,7 +1034,7 @@ const SignIn: FC<SignInProps> = ({
       );
 
       // Always update challenge token on any INCOMPLETE response — token rotates every step.
-      await setChallengeToken(response.challengeToken ?? null);
+      await setChallengeToken(response.challengeToken ?? null, response.executionId || effectiveExecutionId);
 
       // Update executionId if response contains a new one
       if (normalizedExecutionId && normalizedComponents) {

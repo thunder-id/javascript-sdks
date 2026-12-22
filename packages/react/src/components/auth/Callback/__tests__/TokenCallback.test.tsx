@@ -8,8 +8,7 @@ import {TokenCallback} from '../TokenCallback';
 
 const mockSignIn = vi.fn() as Mock;
 const mockSignUp = vi.fn() as Mock;
-const mockSetTemporaryDataParameter = vi.fn() as Mock;
-const mockRemoveTemporaryDataParameter = vi.fn() as Mock;
+const mockSetFlowChallengeToken = vi.fn() as Mock;
 
 const mockRemoveFlowAuthId = vi.fn() as Mock;
 
@@ -18,8 +17,7 @@ const thunderIDContext: ThunderIDContextProps = {
   getStorageManager: vi.fn(() =>
     Promise.resolve({
       removeFlowAuthId: mockRemoveFlowAuthId,
-      removeTemporaryDataParameter: mockRemoveTemporaryDataParameter,
-      setTemporaryDataParameter: mockSetTemporaryDataParameter,
+      setFlowChallengeToken: mockSetFlowChallengeToken,
     }),
   ),
   isInitialized: true,
@@ -28,6 +26,13 @@ const thunderIDContext: ThunderIDContextProps = {
   signUp: mockSignUp,
   vendor: 'thunderid',
 } as unknown as ThunderIDContextProps;
+
+const mockBrowserNavigate = vi.hoisted(() => vi.fn());
+
+vi.mock('@thunderid/browser', async (importOriginal: () => Promise<Record<string, unknown>>) => ({
+  ...(await importOriginal()),
+  navigate: mockBrowserNavigate,
+}));
 
 describe('TokenCallback', () => {
   beforeEach(() => {
@@ -104,6 +109,70 @@ describe('TokenCallback', () => {
     expect(new URL(window.location.href).searchParams.get('type')).toBeNull();
     expect(sessionStorage.getItem('thunderid_execution_id')).toBe('next-exec');
     expect(onNavigate).toHaveBeenCalledWith('/signup?executionId=next-exec&applicationId=app-1');
+  });
+
+  it('keeps the challenge token and the return path when the next step is a federated redirect', async () => {
+    const redirectURL = 'https://idp.example.com/authorize?state=server-state';
+    mockSignIn.mockResolvedValue({
+      challengeToken: 'challenge-2',
+      data: {redirectURL},
+      executionId: 'next-exec',
+      flowStatus: 'INCOMPLETE',
+      type: 'REDIRECTION',
+    });
+    window.history.replaceState({}, '', '/callback?id=exec-1&applicationId=app-1&token=secret-token');
+
+    render(
+      <ThunderIDContext.Provider value={thunderIDContext}>
+        <TokenCallback />
+      </ThunderIDContext.Provider>,
+    );
+
+    await waitFor(() => expect(mockBrowserNavigate).toHaveBeenCalledWith(redirectURL));
+
+    expect(mockSetFlowChallengeToken).toHaveBeenCalledWith('next-exec', 'challenge-2');
+    expect(JSON.parse(sessionStorage.getItem('thunderid_oauth_server-state') ?? '{}').path).toBe('/signin');
+  });
+
+  it('returns to the sign-up path when a registration link leads to a federated redirect', async () => {
+    const redirectURL = 'https://idp.example.com/authorize?state=server-state';
+    mockSignUp.mockResolvedValue({
+      challengeToken: 'challenge-2',
+      data: {redirectURL},
+      executionId: 'next-exec',
+      flowStatus: 'INCOMPLETE',
+      type: 'REDIRECTION',
+    });
+    window.history.replaceState({}, '', '/callback?id=exec-1&token=secret-token&type=REGISTRATION');
+
+    render(
+      <ThunderIDContext.Provider value={thunderIDContext}>
+        <TokenCallback signInPath="/login" signUpPath="/join" />
+      </ThunderIDContext.Provider>,
+    );
+
+    await waitFor(() => expect(mockBrowserNavigate).toHaveBeenCalledWith(redirectURL));
+
+    expect(JSON.parse(sessionStorage.getItem('thunderid_oauth_server-state') ?? '{}').path).toBe('/join');
+  });
+
+  it.each([
+    ['a federated redirect', {data: {redirectURL: 'https://idp.example.com/authorize?state=s-1'}, type: 'REDIRECTION'}],
+    ['a step in the app', {type: 'VIEW'}],
+  ])('drops an earlier challenge token when %s comes without one', async (_: string, step: Record<string, unknown>) => {
+    const onNavigate = vi.fn();
+    mockSignIn.mockResolvedValue({executionId: 'next-exec', flowStatus: 'INCOMPLETE', ...step});
+    window.history.replaceState({}, '', '/callback?id=exec-1&applicationId=app-1&token=secret-token');
+
+    render(
+      <ThunderIDContext.Provider value={thunderIDContext}>
+        <TokenCallback onNavigate={onNavigate} />
+      </ThunderIDContext.Provider>,
+    );
+
+    await waitFor(() => expect(mockSetFlowChallengeToken).toHaveBeenCalledWith('next-exec', undefined));
+    await waitFor(() => expect(mockBrowserNavigate.mock.calls.length + onNavigate.mock.calls.length).toBe(1));
+    expect(mockSetFlowChallengeToken).toHaveBeenCalledTimes(1);
   });
 
   it('redirects to sign-in with an error when required parameters are missing', async () => {

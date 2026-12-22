@@ -24,13 +24,19 @@ describe('useOAuthCallback', () => {
     });
   });
 
-  it('submits no state when the URL carries none', async () => {
-    window.history.replaceState({}, '', '/signin?code=auth-code');
-    const onSubmit = vi.fn().mockResolvedValue({flowStatus: 'INCOMPLETE'});
+  it.each(['/signin?code=auth-code', '/signin?code=auth-code&state='])(
+    'reports an error and submits nothing for a code without a state: %s',
+    async (path: string) => {
+      window.history.replaceState({}, '', path);
+      const onSubmit = vi.fn();
+      const onError = vi.fn();
 
-    renderHook(() => useOAuthCallback({currentExecutionId: 'exec-1', isInitialized: true, onSubmit}));
+      renderHook(() => useOAuthCallback({currentExecutionId: 'exec-1', isInitialized: true, onError, onSubmit}));
 
-    await waitFor(() => expect(onSubmit).toHaveBeenCalledTimes(1));
-    expect(onSubmit).toHaveBeenCalledWith({executionId: 'exec-1', inputs: {code: 'auth-code'}});
-  });
+      await waitFor(() => expect(onError).toHaveBeenCalledTimes(1));
+      expect(onError).toHaveBeenCalledWith(expect.objectContaining({message: expect.stringContaining('state')}));
+      expect(onSubmit).not.toHaveBeenCalled();
+      expect(window.location.search).toBe('');
+    },
+  );
 });

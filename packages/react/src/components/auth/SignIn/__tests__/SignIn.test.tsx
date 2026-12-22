@@ -6,6 +6,8 @@ import {
   CONSENT_VALIDITY_PERIOD_KEY,
   type ConsentDecisions,
   I18nPreferences,
+  SessionStore,
+  StorageManager,
   ThunderIDAPIError,
   ThunderIDRuntimeError,
 } from '@thunderid/browser';
@@ -15,6 +17,7 @@ import I18nProvider from '../../../../contexts/I18n/I18nProvider';
 import ThemeProvider from '../../../../contexts/Theme/ThemeProvider';
 import ThunderIDContext, {ThunderIDContextProps} from '../../../../contexts/ThunderID/ThunderIDContext';
 import useTranslation from '../../../../hooks/useTranslation';
+import type {ThunderIDReactConfig} from '../../../../models/config';
 import Consent from '../../flow/Consent';
 import SignIn, {type SignInRenderProps} from '../SignIn';
 
@@ -39,11 +42,10 @@ const thunderIDContext: ThunderIDContextProps = {
   applicationId: undefined,
   getStorageManager: vi.fn(() =>
     Promise.resolve({
-      getTemporaryData: vi.fn(() => Promise.resolve({})),
+      getFlowChallengeToken: vi.fn(() => Promise.resolve(undefined)),
       removeSessionStateDataParameter: vi.fn(),
-      removeTemporaryDataParameter: vi.fn(),
       setSessionStateDataParameter: vi.fn(),
-      setTemporaryDataParameter: vi.fn(),
+      setFlowChallengeToken: vi.fn(),
     }),
   ),
   isInitialized: true,
@@ -1010,5 +1012,64 @@ describe('SignIn bounded to an organization unit', () => {
 
     expect(signIn.mock.calls[0][0]).toMatchObject({applicationId: 'app1', flowType: 'AUTHENTICATION', ouId: 'ou-acme'});
     expect(signIn.mock.calls[1][0]).not.toHaveProperty('ouId');
+  });
+});
+
+describe('SignIn federated redirect', () => {
+  const storageManager = new StorageManager<ThunderIDReactConfig>('0:_', new SessionStore());
+
+  const renderSignIn = (signIn: Mock): void => {
+    render(
+      <ThunderIDContext.Provider
+        value={{...thunderIDContext, getStorageManager: () => Promise.resolve(storageManager), signIn}}
+      >
+        <I18nProvider>
+          <ThemeProvider>
+            <SignIn />
+          </ThemeProvider>
+        </I18nProvider>
+      </ThunderIDContext.Provider>,
+    );
+  };
+
+  beforeEach(async () => {
+    sessionStorage.clear();
+    sessionStorage.setItem('thunderid_execution_id', 'exec-1');
+    await storageManager.setFlowChallengeToken('exec-1', 'challenge-1');
+    // Another tab of the same store, further along in a flow of its own.
+    await storageManager.setFlowChallengeToken('exec-2', 'challenge-2');
+  });
+
+  afterEach(() => {
+    cleanup();
+    sessionStorage.clear();
+    window.history.replaceState({}, '', '/');
+  });
+
+  it('sends the token of its own flow with the callback code, and drops only that one when it completes', async () => {
+    window.history.replaceState({}, '', '/signin?code=code-1&state=server-state');
+    const signIn = vi.fn().mockResolvedValue({executionId: 'exec-1', flowStatus: 'COMPLETE'});
+
+    renderSignIn(signIn);
+
+    await waitFor(() => expect(signIn).toHaveBeenCalledTimes(1));
+    expect(signIn).toHaveBeenCalledWith({
+      challengeToken: 'challenge-1',
+      executionId: 'exec-1',
+      inputs: {code: 'code-1', state: 'server-state'},
+    });
+    await waitFor(async () => expect(await storageManager.getFlowChallengeToken('exec-1')).toBeUndefined());
+    expect(await storageManager.getFlowChallengeToken('exec-2')).toBe('challenge-2');
+  });
+
+  it('submits nothing for a code without a state', async () => {
+    window.history.replaceState({}, '', '/signin?code=code-1');
+    const signIn = vi.fn();
+
+    renderSignIn(signIn);
+
+    await waitFor(() => expect(window.location.search).toBe(''));
+    await waitFor(() => expect(sessionStorage.getItem('thunderid_execution_id')).toBeNull());
+    expect(signIn).not.toHaveBeenCalled();
   });
 });

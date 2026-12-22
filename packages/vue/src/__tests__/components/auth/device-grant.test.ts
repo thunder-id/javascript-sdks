@@ -24,9 +24,9 @@ vi.mock('@thunderid/browser', async (importOriginal) => ({
 vi.mock('../../../utils/oauth', () => ({initiateOAuthRedirect: vi.fn()}));
 
 const storageManager = {
-  getTemporaryData: () => Promise.resolve({challengeToken: 'challenge-restored'}),
-  removeTemporaryDataParameter: vi.fn(),
-  setTemporaryDataParameter: vi.fn(),
+  getFlowChallengeToken: (executionId: string) =>
+    Promise.resolve(executionId === 'execution-other' ? 'challenge-other' : 'challenge-restored'),
+  setFlowChallengeToken: vi.fn(),
 };
 
 const createThunderIDContext = () => ({
@@ -447,7 +447,7 @@ describe('DeviceGrant', () => {
     wrapper.unmount();
   });
 
-  it('continues the stored execution with OAuth callback code and nonce', async () => {
+  it('continues the stored execution with OAuth callback code, nonce and state', async () => {
     window.history.replaceState({}, '', '/gate/device?code=provider-code&nonce=provider-nonce&state=oauth-state');
     sessionStorage.setItem('test-vendor_device_grant_execution_id', 'execution-callback');
     vi.mocked(executeEmbeddedDeviceGrantFlow).mockResolvedValue({
@@ -481,10 +481,11 @@ describe('DeviceGrant', () => {
       payload: {
         challengeToken: 'challenge-restored',
         executionId: 'execution-callback',
-        inputs: {code: 'provider-code', nonce: 'provider-nonce'},
+        inputs: {code: 'provider-code', nonce: 'provider-nonce', state: 'oauth-state'},
       },
       sessionStore: storageManager,
     });
+    expect(storageManager.setFlowChallengeToken).toHaveBeenCalledWith('execution-callback', 'challenge-next');
     wrapper.unmount();
   });
 

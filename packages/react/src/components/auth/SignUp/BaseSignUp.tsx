@@ -372,7 +372,7 @@ const BaseSignUpContent: FC<BaseSignUpProps> = ({
   useEffect(() => () => cleanupActivePopupRef.current?.(), []);
 
   /**
-   * Restore any challenge token persisted before an OAuth redirect.
+   * Restore the challenge token of the flow this page continues, as after a link in an email.
    */
   useEffect(() => {
     if (!isSdkInitialized) return;
@@ -380,9 +380,12 @@ const BaseSignUpContent: FC<BaseSignUpProps> = ({
     (async (): Promise<void> => {
       try {
         const storageManager: any = await getStorageManager();
-        const tempData: any = await storageManager?.getTemporaryData();
-        if (tempData?.challengeToken) {
-          challengeTokenRef.current = tempData.challengeToken as string;
+        const executionIdToRestore: string | null = new URL(window.location.href).searchParams.get('executionId');
+        const storedToken: string | undefined = executionIdToRestore
+          ? await storageManager?.getFlowChallengeToken(executionIdToRestore)
+          : undefined;
+        if (storedToken) {
+          challengeTokenRef.current = storedToken;
         }
       } catch {
         // StorageManager unavailable — continue without persisted token
@@ -393,19 +396,18 @@ const BaseSignUpContent: FC<BaseSignUpProps> = ({
   }, [isSdkInitialized]);
 
   /**
-   * Updates challengeTokenRef immediately (stale-closure safe) and persists via
-   * the provider's StorageManager so the token survives OAuth redirects.
+   * Updates challengeTokenRef immediately (stale-closure safe) and persists the token
+   * for its flow via the provider's StorageManager, so it survives OAuth redirects.
    */
-  const setChallengeToken = async (challengeToken: string | null): Promise<void> => {
+  const setChallengeToken = async (
+    challengeToken: string | null,
+    executionId: string | null | undefined,
+  ): Promise<void> => {
     challengeTokenRef.current = challengeToken;
     try {
       const storageManager: any = await getStorageManager();
-      if (storageManager) {
-        if (challengeToken) {
-          await storageManager.setTemporaryDataParameter('challengeToken', challengeToken);
-        } else {
-          await storageManager.removeTemporaryDataParameter('challengeToken');
-        }
+      if (storageManager && executionId) {
+        await storageManager.setFlowChallengeToken(executionId, challengeToken);
       }
     } catch {
       logger.warn('Failed to persist challenge token in storage.');
@@ -721,7 +723,10 @@ const BaseSignUpContent: FC<BaseSignUpProps> = ({
         try {
           const continueResponse: any = await onSubmit!(payload);
           cleanup();
-          await setChallengeToken(continueResponse.challengeToken ?? null);
+          await setChallengeToken(
+            continueResponse.challengeToken ?? null,
+            continueResponse.executionId ?? currentFlow?.executionId,
+          );
           onFlowChange?.(continueResponse);
 
           if (continueResponse.flowStatus === EmbeddedSignUpFlowStatus.Error) {
@@ -902,7 +907,7 @@ const BaseSignUpContent: FC<BaseSignUpProps> = ({
       const response: any = normalizeFlowResponseLocal(rawResponse);
       onFlowChange?.(response);
 
-      await setChallengeToken(response.challengeToken ?? null);
+      await setChallengeToken(response.challengeToken ?? null, response.executionId ?? currentFlow.executionId);
 
       if (response.flowStatus === EmbeddedSignUpFlowStatus.Error) {
         handleError(response);
@@ -996,7 +1001,10 @@ const BaseSignUpContent: FC<BaseSignUpProps> = ({
 
       const nextResponse: any = await onSubmit!(payload);
       // The challenge token rotates every step, and the step the flow returns may be submitted next.
-      await setChallengeToken(nextResponse?.challengeToken ?? null);
+      await setChallengeToken(
+        nextResponse?.challengeToken ?? null,
+        nextResponse?.executionId ?? passkeyState.executionId,
+      );
       const processedResponse: any = normalizeFlowResponseLocal(nextResponse);
       onFlowChange?.(processedResponse);
 
@@ -1145,7 +1153,7 @@ const BaseSignUpContent: FC<BaseSignUpProps> = ({
           const rawResponse: any = await onInitialize?.(payload);
           const response: any = normalizeFlowResponseLocal(rawResponse);
 
-          await setChallengeToken(response.challengeToken ?? null);
+          await setChallengeToken(response.challengeToken ?? null, response.executionId);
           setCurrentFlow(response);
           setIsFlowInitialized(true);
           onFlowChange?.(response);
@@ -1204,7 +1212,7 @@ const BaseSignUpContent: FC<BaseSignUpProps> = ({
     setCurrentFlow(null);
     setApiErrorSource(null);
     clearMessages();
-    void setChallengeToken(null);
+    void setChallengeToken(null, currentFlow?.executionId);
     isFlowCompletedRef.current = false;
     removeUrlParams('executionId');
     initializationAttemptedRef.current = false;

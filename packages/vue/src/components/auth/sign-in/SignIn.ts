@@ -267,10 +267,12 @@ const SignIn: Component = defineComponent({
     };
 
     const clearFlowState = async (): Promise<void> => {
-      const executionIdToClear: string | null = currentExecutionId.value;
+      // On a return from a provider the flow is only known from storage until its code is submitted.
+      const executionIdToClear: string | null =
+        currentExecutionId.value ?? sessionStorage.getItem(executionIdStorageKey);
       persistExecutionId(null);
       isFlowInitialized.value = false;
-      await setChallengeToken(null);
+      await setChallengeToken(null, executionIdToClear);
       await clearAuthId(executionIdToClear);
       isTimeoutDisabled.value = false;
       oauthCodeProcessedFlag.value = false;
@@ -373,22 +375,36 @@ const SignIn: Component = defineComponent({
     });
 
     /**
-     * Updates challengeTokenRef immediately and persists via the provider's
-     * StorageManager so the token survives OAuth redirects.
+     * Updates challengeTokenRef immediately and persists the token for its flow via the
+     * provider's StorageManager, so it survives OAuth redirects.
      */
-    const setChallengeToken = async (challengeToken: string | null): Promise<void> => {
+    const setChallengeToken = async (
+      challengeToken: string | null,
+      executionId: string | null | undefined,
+    ): Promise<void> => {
       challengeTokenRef.current = challengeToken;
       try {
         const sm = getStorageManager();
-        if (sm) {
-          if (challengeToken) {
-            await sm.setTemporaryDataParameter('challengeToken', challengeToken);
-          } else {
-            await sm.removeTemporaryDataParameter('challengeToken');
-          }
+        if (sm && executionId) {
+          await sm.setFlowChallengeToken(executionId, challengeToken);
         }
       } catch {
         // Ignore storage failures; the in-memory ref still has the current value.
+      }
+    };
+
+    /**
+     * Restores the challenge token the flow persisted before an OAuth redirect, unless a step already returned one.
+     */
+    const restoreChallengeToken = async (executionId: string): Promise<void> => {
+      if (challengeTokenRef.current) return;
+      try {
+        const storedToken: string | undefined = await getStorageManager()?.getFlowChallengeToken(executionId);
+        if (storedToken && !challengeTokenRef.current) {
+          challengeTokenRef.current = storedToken;
+        }
+      } catch {
+        // Without its token the server refuses the step, and the flow reports that error.
       }
     };
 
@@ -440,6 +456,7 @@ const SignIn: Component = defineComponent({
           if (redirectURL && window?.location) {
             if (response.executionId) persistExecutionId(response.executionId);
             await storeAuthId(urlParams.authId, response.executionId);
+            await setChallengeToken(response.challengeToken ?? null, response.executionId);
             initiateOAuthRedirect(redirectURL, vendor);
             return;
           }
@@ -452,7 +469,7 @@ const SignIn: Component = defineComponent({
         } = normalizeFlowResponse(response, t, {resolveTranslations: false}, flowMeta.value);
 
         if (normalizedExecutionId && normalizedComponents) {
-          await setChallengeToken(response.challengeToken ?? null);
+          await setChallengeToken(response.challengeToken ?? null, response.executionId);
           persistExecutionId(normalizedExecutionId);
           components.value = normalizedComponents;
           additionalData.value = normalizedAdditionalData ?? {};
@@ -535,6 +552,9 @@ const SignIn: Component = defineComponent({
         flowErrorSource.value = null;
         serverFieldErrors.value = null;
 
+        // The callback of a federated sign-in submits as soon as the SDK is ready, ahead of any other restore.
+        await restoreChallengeToken(effectiveExecutionId);
+
         const response: EmbeddedSignInFlowResponse = (await signIn({
           executionId: effectiveExecutionId,
           ...(challengeTokenRef.current ? {challengeToken: challengeTokenRef.current} : {}),
@@ -549,6 +569,7 @@ const SignIn: Component = defineComponent({
             if (response.executionId) persistExecutionId(response.executionId);
             const urlParams: UrlParams = getUrlParams();
             await storeAuthId(urlParams.authId, response.executionId);
+            await setChallengeToken(response.challengeToken ?? null, response.executionId || effectiveExecutionId);
             initiateOAuthRedirect(redirectURL, vendor);
             return;
           }
@@ -573,7 +594,7 @@ const SignIn: Component = defineComponent({
           return;
         }
 
-        await setChallengeToken(response.challengeToken ?? null);
+        await setChallengeToken(response.challengeToken ?? null, response.executionId || effectiveExecutionId);
 
         const {
           executionId: normalizedExecutionId,
@@ -600,7 +621,7 @@ const SignIn: Component = defineComponent({
           isFlowInitialized.value = false;
           await clearAuthId(response.executionId || effectiveExecutionId);
           cleanupOAuthUrlParams();
-          await setChallengeToken(null);
+          await setChallengeToken(null, response.executionId || effectiveExecutionId);
 
           emit('success', {
             redirectUrl: finalRedirectUrl,
@@ -765,17 +786,6 @@ const SignIn: Component = defineComponent({
 
     onMounted(async () => {
       const urlParams: UrlParams = getUrlParams();
-
-      // Restore any challenge token persisted before an OAuth redirect.
-      try {
-        const sm = getStorageManager();
-        const tempData: any = await sm?.getTemporaryData?.();
-        if (tempData?.challengeToken) {
-          challengeTokenRef.current = tempData.challengeToken as string;
-        }
-      } catch {
-        // Ignore — the flow will re-fetch a fresh challengeToken from the next response.
-      }
 
       await storeAuthId(urlParams.authId, urlParams.executionId);
     });

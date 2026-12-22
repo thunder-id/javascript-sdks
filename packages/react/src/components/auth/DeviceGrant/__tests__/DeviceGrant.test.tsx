@@ -16,13 +16,12 @@ import DeviceGrant from '../DeviceGrant';
 
 const storageState = vi.hoisted(() => ({
   isInitialized: true,
-  temporaryData: undefined as Record<string, unknown> | undefined,
+  challengeTokens: {} as Record<string, string>,
 }));
 
 const storageManager = vi.hoisted(() => ({
-  getTemporaryData: () => Promise.resolve(storageState.temporaryData),
-  removeTemporaryDataParameter: vi.fn(),
-  setTemporaryDataParameter: vi.fn(),
+  getFlowChallengeToken: (executionId: string) => Promise.resolve(storageState.challengeTokens[executionId]),
+  setFlowChallengeToken: vi.fn(),
 }));
 
 vi.mock('@thunderid/browser', async (importOriginal) => ({
@@ -117,7 +116,7 @@ beforeEach(() => {
   window.history.replaceState({}, '', '/device?applicationId=app-1&user_code=BCDF-GHJK');
   sessionStorage.removeItem('test-vendor_device_grant_execution_id');
   storageState.isInitialized = true;
-  storageState.temporaryData = undefined;
+  storageState.challengeTokens = {};
   mockedExecute.mockReset();
   mockedExecute.mockResolvedValue({
     executionId: 'execution-1',
@@ -318,10 +317,10 @@ describe('DeviceGrant', () => {
     expect(screen.getByTestId('flow-result')).toHaveTextContent('failure');
   });
 
-  it('continues the stored execution with the OAuth callback code and nonce', async () => {
+  it('continues the stored execution with the OAuth callback code, nonce and state', async () => {
     window.history.replaceState({}, '', '/device?code=provider-code&nonce=provider-nonce&state=oauth-state');
     sessionStorage.setItem('test-vendor_device_grant_execution_id', 'execution-callback');
-    storageState.temporaryData = {challengeToken: 'challenge-restored'};
+    storageState.challengeTokens = {'execution-callback': 'challenge-restored', 'execution-other': 'challenge-other'};
     mockedExecute.mockResolvedValueOnce({
       executionId: 'execution-callback',
       flowStatus: 'INCOMPLETE',
@@ -337,12 +336,15 @@ describe('DeviceGrant', () => {
         payload: {
           challengeToken: 'challenge-restored',
           executionId: 'execution-callback',
-          inputs: {code: 'provider-code', nonce: 'provider-nonce'},
+          inputs: {code: 'provider-code', nonce: 'provider-nonce', state: 'oauth-state'},
         },
         sessionStore: storageManager,
       }),
     );
     expect(mockedExecute).toHaveBeenCalledTimes(1);
+    await waitFor(() =>
+      expect(storageManager.setFlowChallengeToken).toHaveBeenCalledWith('execution-callback', 'challenge-next'),
+    );
   });
 
   it('strips internal consent option fields but preserves consent_decisions', async () => {

@@ -25,9 +25,8 @@ const thunderIDContext: ThunderIDContextProps = {
   applicationId: 'app-1',
   getStorageManager: vi.fn(() =>
     Promise.resolve({
-      getTemporaryData: vi.fn(() => Promise.resolve({})),
-      removeTemporaryDataParameter: vi.fn(),
-      setTemporaryDataParameter: vi.fn(),
+      getFlowChallengeToken: vi.fn(() => Promise.resolve(undefined)),
+      setFlowChallengeToken: vi.fn(),
     }),
   ),
   isInitialized: true,

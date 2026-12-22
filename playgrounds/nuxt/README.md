@@ -98,8 +98,9 @@ example, no client ID configured).
 The playground reports these instead of faking them:
 
 - The client context is a facade over the server session: `getIdToken`, `getDecodedIdToken`, `signInSilently`,
-  `exchangeToken`, and `http.request` are no-ops, and there is no `getStorageManager`. Their checks are shown as
-  unavailable; the Server page reads claims on the server instead.
+  `exchangeToken`, and `http.request` are no-ops. Their checks are shown as unavailable; the Server page reads claims on
+  the server instead. `getStorageManager` returns a store in the browser only, for what a sign-in flow needs across a
+  redirect, and never holds the session.
 - No organization API (`useOrganization`, `switchOrganization`): the Organizations check is shown as unavailable.
 - No public event subscription. The event log is built from observed composable state plus the calls the playground
   makes.
