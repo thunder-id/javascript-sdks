@@ -16,6 +16,7 @@ export type ConnectionType =
   | 'oidc'
   | 'sms-gateway'
   | 'twilio'
+  | 'vc-issuer'
   | 'vonage';
 
 /**
@@ -26,7 +27,13 @@ export type ConnectionTypeWithUsages = Exclude<ConnectionType, 'http'>;
 /**
  * What a connection is used for.
  */
-export type ConnectionCategory = 'identity-provider' | 'sms-provider' | 'authorization-pdp' | 'email-provider' | 'http';
+export type ConnectionCategory =
+  | 'identity-provider'
+  | 'credential-issuer'
+  | 'sms-provider'
+  | 'authorization-pdp'
+  | 'email-provider'
+  | 'http';
 
 /**
  * A connection as listed across every type.
@@ -61,8 +68,8 @@ export interface ConnectionSummary {
 
 /**
  * A connection with its configuration. The fields beyond the common ones depend on `type` (for example
- * `clientId`, `redirectUri` and `scopes` for an identity provider, or `url` and `headers` for an HTTP
- * connection); see the connections API for each type's shape. A credential such as a client secret is
+ * `clientId`, `redirectUri` and `scopes` for an identity provider, `credentialIssuer`, `subjectClaim` and
+ * `trustedCertificates` for a credential issuer, or `url` and `headers` for an HTTP connection); see the connections API for each type's shape. A credential such as a client secret is
  * returned as the server returns it and is never logged by the SDK.
  */
 export interface Connection {
@@ -84,7 +91,8 @@ export interface ConnectionRequest {
 }
 
 /**
- * A flow that uses a connection.
+ * A resource that uses a connection: a flow, or a presentation definition that trusts a credential issuer
+ * connection.
  */
 export interface ConnectionUsage {
   /**
@@ -93,7 +101,7 @@ export interface ConnectionUsage {
   behaviorOnDelete: 'fallback' | 'cascade' | 'restrict';
   displayName: string;
   id: string;
-  resourceType: 'flow';
+  resourceType: 'flow' | 'presentationDefinition';
 }
 
 /**

@@ -82,6 +82,12 @@ describe('connections API', () => {
       'GET',
       '/connections/twilio/c-1/usages',
     ],
+    [
+      'getConnectionUsages for a credential issuer',
+      (fetcher) => getConnectionUsages({baseUrl, connectionId: 'c-1', fetcher, type: 'vc-issuer'}),
+      'GET',
+      '/connections/vc-issuer/c-1/usages',
+    ],
     ['getConnectionsMeta', (fetcher) => getConnectionsMeta({baseUrl, fetcher}), 'GET', '/connections/meta'],
     [
       'getConnectionsMeta for a vendor',
