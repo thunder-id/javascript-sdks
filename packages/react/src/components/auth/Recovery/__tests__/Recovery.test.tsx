@@ -199,3 +199,36 @@ describe('Recovery flow expiry', () => {
     expect(last()?.isFlowExpired).toBe(false);
   });
 });
+
+describe('Recovery server field errors', () => {
+  beforeEach(() => {
+    mockRecover.mockReset();
+    window.history.replaceState({}, '', '/recovery');
+  });
+
+  afterEach(() => {
+    cleanup();
+  });
+
+  it('translates the server field errors it gives the render props', async () => {
+    mockRecover.mockResolvedValueOnce({
+      data: {
+        components: [],
+        fieldErrors: [
+          {identifier: 'username', message: 'validation.pattern.invalid'},
+          {identifier: 'mobile', message: 'Enter the number with the country code.'},
+        ],
+      },
+      executionId: 'exec-1',
+      flowStatus: 'INCOMPLETE',
+    });
+    const {last} = renderRecovery();
+
+    await waitFor(() => {
+      expect(last()?.fieldErrors).toEqual({
+        mobile: 'Enter the number with the country code.',
+        username: 'This value does not match the required format.',
+      });
+    });
+  });
+});

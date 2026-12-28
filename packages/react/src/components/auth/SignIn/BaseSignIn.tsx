@@ -27,6 +27,7 @@ import useTranslation from '../../../hooks/useTranslation';
 import {cx} from '../../../styles/emotion';
 import composeAffixedInputs from '../../../utils/composeAffixedInputs';
 import {extractErrorMessage} from '../../../utils/flowTransformer';
+import resolveFieldErrorMessages from '../../../utils/resolveFieldErrorMessages';
 import AlertPrimitive from '../../primitives/Alert/Alert';
 // eslint-disable-next-line import/no-named-as-default
 import CardPrimitive, {CardProps} from '../../primitives/Card/Card';
@@ -637,7 +638,7 @@ const BaseSignInContent: FC<BaseSignInProps> = ({
       additionalData,
       components,
       error: apiError,
-      fieldErrors: formErrors,
+      fieldErrors: resolveFieldErrorMessages(formErrors, {meta, t}),
       handleInputChange,
       handleSubmit,
       isLoading,

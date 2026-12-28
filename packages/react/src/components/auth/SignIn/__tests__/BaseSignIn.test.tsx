@@ -2,7 +2,7 @@
 // SPDX-License-Identifier: Apache-2.0
 
 import {cleanup, fireEvent, render, screen, waitFor} from '@testing-library/react';
-import {EmbeddedFlowComponent} from '@thunderid/browser';
+import {EmbeddedFlowComponent, FieldError, I18nPreferences} from '@thunderid/browser';
 import {ReactElement, useEffect} from 'react';
 import {afterEach, describe, expect, it, vi} from 'vitest';
 import ComponentRendererContext, {
@@ -11,6 +11,7 @@ import ComponentRendererContext, {
 import I18nProvider from '../../../../contexts/I18n/I18nProvider';
 import ThemeProvider from '../../../../contexts/Theme/ThemeProvider';
 import ThunderIDContext, {ThunderIDContextProps} from '../../../../contexts/ThunderID/ThunderIDContext';
+import useTranslation from '../../../../hooks/useTranslation';
 import BaseSignIn from '../BaseSignIn';
 
 const thunderIDContext: ThunderIDContextProps = {
@@ -212,5 +213,77 @@ describe('BaseSignIn', () => {
     // The renderer stays mounted across steps, so its mount effect does not re-run on the new step.
     rerender(ui(step()));
     expect(screen.getByRole<HTMLButtonElement>('button', {name: 'Verify'}).disabled).toBe(false);
+  });
+
+  describe('server field errors', () => {
+    const i18nPreferences: I18nPreferences = {
+      bundles: {
+        'fr-FR': {translations: {'validation.pattern.invalid': 'Cette valeur ne correspond pas au format requis.'}},
+      },
+      language: 'en-US',
+      storageStrategy: 'none',
+      urlParam: false,
+    } as unknown as I18nPreferences;
+    const components: EmbeddedFlowComponent[] = [
+      {id: 'input_username', label: 'Username', ref: 'username', type: 'TEXT_INPUT'},
+      {id: 'input_mobile', label: 'Mobile', ref: 'mobile', type: 'TEXT_INPUT'},
+    ] as EmbeddedFlowComponent[];
+    const serverFieldErrors: FieldError[] = [
+      {identifier: 'username', message: 'validation.pattern.invalid'},
+      {identifier: 'mobile', message: 'Enter the number with the country code.'},
+    ];
+
+    const LanguageSwitcher = (): ReactElement => {
+      const {setLanguage} = useTranslation();
+      return <button type="button" data-testid="switch-to-french" onClick={() => setLanguage('fr-FR')} />;
+    };
+
+    it('translates a server field error key in the default UI, and again when the language changes', async () => {
+      render(
+        <ThunderIDContext.Provider value={thunderIDContext}>
+          <I18nProvider preferences={i18nPreferences}>
+            <ThemeProvider>
+              <LanguageSwitcher />
+              <BaseSignIn components={components} onSubmit={vi.fn()} serverFieldErrors={serverFieldErrors} />
+            </ThemeProvider>
+          </I18nProvider>
+        </ThunderIDContext.Provider>,
+      );
+
+      expect(await screen.findByText('This value does not match the required format.')).not.toBeNull();
+      expect(screen.getByText('Enter the number with the country code.')).not.toBeNull();
+      expect(screen.queryByText('validation.pattern.invalid')).toBeNull();
+
+      fireEvent.click(screen.getByTestId('switch-to-french'));
+
+      expect(await screen.findByText('Cette valeur ne correspond pas au format requis.')).not.toBeNull();
+      expect(screen.getByText('Enter the number with the country code.')).not.toBeNull();
+    });
+
+    it('translates the server field errors it gives the render props', async () => {
+      let fieldErrors: Record<string, string> = {};
+
+      render(
+        <ThunderIDContext.Provider value={thunderIDContext}>
+          <I18nProvider preferences={i18nPreferences}>
+            <ThemeProvider>
+              <BaseSignIn components={components} onSubmit={vi.fn()} serverFieldErrors={serverFieldErrors}>
+                {(renderProps) => {
+                  fieldErrors = renderProps.fieldErrors;
+                  return <div />;
+                }}
+              </BaseSignIn>
+            </ThemeProvider>
+          </I18nProvider>
+        </ThunderIDContext.Provider>,
+      );
+
+      await waitFor(() =>
+        expect(fieldErrors).toEqual({
+          mobile: 'Enter the number with the country code.',
+          username: 'This value does not match the required format.',
+        }),
+      );
+    });
   });
 });

@@ -32,6 +32,7 @@ import composeAffixedInputs from '../../../utils/composeAffixedInputs';
 import {normalizeFlowResponse, extractErrorMessage} from '../../../utils/flowTransformer';
 import getAuthComponentHeadings from '../../../utils/getAuthComponentHeadings';
 import removeUrlParams from '../../../utils/removeUrlParams';
+import resolveFieldErrorMessages from '../../../utils/resolveFieldErrorMessages';
 import AlertPrimitive from '../../primitives/Alert/Alert';
 import CardPrimitive, {CardProps} from '../../primitives/Card/Card';
 import Logo from '../../primitives/Logo/Logo';
@@ -576,7 +577,7 @@ const BaseRecoveryContent: FC<BaseRecoveryProps> = ({
       const renderProps: BaseRecoveryRenderProps = {
         components: currentFlow?.data?.components || [],
         error: apiError,
-        fieldErrors: formErrors,
+        fieldErrors: resolveFieldErrorMessages(formErrors as Record<string, string>, {meta, t}),
         handleInputChange,
         handleSubmit,
         flowExpiryRedirect,

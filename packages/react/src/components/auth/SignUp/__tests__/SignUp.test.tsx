@@ -163,6 +163,31 @@ describe('SignUp', () => {
     });
   });
 
+  it('translates the server field errors it gives the render props', async () => {
+    mockSignUp.mockResolvedValueOnce({
+      data: {
+        components: [],
+        fieldErrors: [
+          {identifier: 'username', message: 'validation.pattern.invalid'},
+          {identifier: 'mobile', message: 'Enter the number with the country code.'},
+        ],
+      },
+      executionId: 'exec-1',
+      flowStatus: 'INCOMPLETE',
+      type: 'VIEW',
+    });
+    const renderChild: Mock<(props: SignUpRenderProps) => ReactNode> = vi.fn(() => <div />);
+
+    renderSignUp({children: renderChild});
+
+    await waitFor(() => {
+      expect(renderChild.mock.lastCall?.[0].fieldErrors).toEqual({
+        mobile: 'Enter the number with the country code.',
+        username: 'This value does not match the required format.',
+      });
+    });
+  });
+
   it('refuses to submit again once the flow has completed', async () => {
     mockSignUp.mockResolvedValueOnce({executionId: 'exec-1', flowStatus: 'INCOMPLETE'});
 
