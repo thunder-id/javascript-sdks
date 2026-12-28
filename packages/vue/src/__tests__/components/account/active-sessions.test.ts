@@ -4,7 +4,7 @@
 import {ManagedSessionListResponse, getDefaultI18nBundles, substituteTranslationParams} from '@thunderid/browser';
 import {DOMWrapper, VueWrapper, enableAutoUnmount, flushPromises, mount} from '@vue/test-utils';
 import {Mock, afterEach, beforeEach, describe, expect, it, vi} from 'vitest';
-import {createSSRApp, h, nextTick, ref} from 'vue';
+import {type VNode, createSSRApp, h, nextTick, ref} from 'vue';
 import {renderToString} from 'vue/server-renderer';
 import ActiveSessions from '../../../components/account/active-sessions/ActiveSessions';
 import BaseActiveSessions, {
@@ -89,7 +89,9 @@ const i18nContext = {
   },
 } as unknown as I18nContextValue;
 
-const mountActiveSessions = async (): Promise<VueWrapper> => {
+const mountActiveSessions = async (slots?: {
+  default: (state: BaseActiveSessionsRenderProps) => VNode;
+}): Promise<VueWrapper> => {
   const wrapper = mount(ActiveSessions, {
     global: {
       provide: {
@@ -97,6 +99,7 @@ const mountActiveSessions = async (): Promise<VueWrapper> => {
         [THUNDERID_KEY as symbol]: {baseUrl, instanceId: 0} as unknown as ThunderIDContext,
       },
     },
+    slots,
   });
 
   await flushPromises();
@@ -247,6 +250,58 @@ describe('ActiveSessions', () => {
     await confirmRevoke(wrapper);
 
     expect(requests()).toContain(`DELETE ${baseUrl}/users/me/sessions?excludeCurrent=true`);
+  });
+
+  it('queues a revoke a custom render starts while another is in flight, and skips a repeat', async () => {
+    answer({...page, sessions: [...page.sessions, {...page.sessions[1], id: 'sess-third'}]});
+    const respond = fetcher.getMockImplementation() as (url: string, init: RequestInit) => Promise<Response>;
+    const waiting: (() => void)[] = [];
+    // Holds each revoke until released, oldest first, and answers the list at once.
+    fetcher.mockImplementation((url: string, init: RequestInit) =>
+      init.method === 'DELETE'
+        ? new Promise<Response>((resolve: (value: Response) => void) => {
+            waiting.push((): void => resolve(response(undefined, 204)));
+          })
+        : respond(url, init),
+    );
+    const wrapper: VueWrapper = await mountActiveSessions({
+      default: (state: BaseActiveSessionsRenderProps) =>
+        h('div', [
+          h('p', {class: 'in-flight'}, state.revokingOthers ? 'others' : (state.revokingSessionId ?? 'nothing')),
+          ...state.sessions.map(({id}) =>
+            h('button', {class: `revoke-${id}`, onClick: () => state.onRevoke?.(id)}, `Revoke ${id}`),
+          ),
+          h('button', {class: 'revoke-others', onClick: () => state.onRevokeOthers?.()}, 'Revoke all others'),
+        ]),
+    });
+    const release = async (): Promise<void> => {
+      waiting.shift()?.();
+      await flushPromises();
+    };
+    const deletes = (): string[] => requests().filter((request: string) => request.startsWith('DELETE'));
+
+    // The second and third clicks land before a render shows the first revoke.
+    void wrapper.find('.revoke-sess-other').trigger('click');
+    void wrapper.find('.revoke-sess-third').trigger('click');
+    await wrapper.find('.revoke-sess-other').trigger('click');
+
+    expect(deletes()).toEqual([`DELETE ${baseUrl}/users/me/sessions/sess-other`]);
+    expect(wrapper.find('.in-flight').text()).toBe('sess-other');
+
+    await release();
+    expect(deletes()).toEqual([
+      `DELETE ${baseUrl}/users/me/sessions/sess-other`,
+      `DELETE ${baseUrl}/users/me/sessions/sess-third`,
+    ]);
+    expect(wrapper.find('.in-flight').text()).toBe('sess-third');
+
+    await release();
+    expect(wrapper.find('.in-flight').text()).toBe('nothing');
+    expect(deletes()).toHaveLength(2);
+
+    await wrapper.find('.revoke-others').trigger('click');
+    await flushPromises();
+    expect(deletes()).toContain(`DELETE ${baseUrl}/users/me/sessions?excludeCurrent=true`);
   });
 
   it('hides revoking other sessions when no session is the current one', async () => {
