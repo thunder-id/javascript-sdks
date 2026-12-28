@@ -1,3 +1,12 @@
+## 1.32.1
+
+### ✨ Improvements
+
+- Harden the outbound requests of the server-side SDKs by @brionmario in
+  https://github.com/thunder-id/javascript-sdks/pull/236
+
+**Full Changelog**: https://github.com/thunder-id/javascript-sdks/compare/nuxt/v1.32.0...nuxt/v1.32.1
+
 ## 1.32.0
 
 ### 🚀 Features

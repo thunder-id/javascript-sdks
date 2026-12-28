@@ -1,3 +1,11 @@
+## 1.34.1
+
+Released because it depends on @thunderid/browser, which this release also updates.
+
+No changes to this SDK since vue/v1.34.0.
+
+**Full Changelog**: https://github.com/thunder-id/javascript-sdks/compare/vue/v1.34.0...vue/v1.34.1
+
 ## 1.34.0
 
 ### 🚀 Features

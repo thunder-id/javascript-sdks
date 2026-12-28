@@ -1,3 +1,12 @@
+## 1.29.3
+
+### ✨ Improvements
+
+- Harden the outbound requests of the server-side SDKs by @brionmario in
+  https://github.com/thunder-id/javascript-sdks/pull/236
+
+**Full Changelog**: https://github.com/thunder-id/javascript-sdks/compare/node/v1.29.2...node/v1.29.3
+
 ## 1.29.2
 
 Released because it depends on @thunderid/javascript, which this release also updates.

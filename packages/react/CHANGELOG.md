@@ -1,3 +1,11 @@
+## 1.37.1
+
+Released because it depends on @thunderid/browser, which this release also updates.
+
+No changes to this SDK since react/v1.37.0.
+
+**Full Changelog**: https://github.com/thunder-id/javascript-sdks/compare/react/v1.37.0...react/v1.37.1
+
 ## 1.37.0
 
 ### 🚀 Features

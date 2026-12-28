@@ -1,3 +1,12 @@
+## 1.34.1
+
+### ✨ Improvements
+
+- Harden the outbound requests of the server-side SDKs by @brionmario in
+  https://github.com/thunder-id/javascript-sdks/pull/236
+
+**Full Changelog**: https://github.com/thunder-id/javascript-sdks/compare/nextjs/v1.34.0...nextjs/v1.34.1
+
 ## 1.34.0
 
 ### 🚀 Features

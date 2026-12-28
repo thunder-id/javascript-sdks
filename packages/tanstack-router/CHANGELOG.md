@@ -1,3 +1,12 @@
+## 1.30.4
+
+Released because it depends on @thunderid/react, which this release also updates.
+
+No changes to this SDK since tanstack-router/v1.30.3.
+
+**Full Changelog**:
+https://github.com/thunder-id/javascript-sdks/compare/tanstack-router/v1.30.3...tanstack-router/v1.30.4
+
 ## 1.30.3
 
 Released because it depends on @thunderid/react, which this release also updates.
