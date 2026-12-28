@@ -17,6 +17,7 @@
   "dependencies": {
     "@primeuix/themes": "^2.0.3",
     "@thunderid/browser": "workspace:*",
+    "@thunderid/devtools": "workspace:*",
     "@thunderid/nuxt": "workspace:*",
     "@thunderid/vue": "workspace:*",
     "nuxt": "3.21.11",

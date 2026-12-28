@@ -10,7 +10,11 @@ import {describe, it, expect, vi, beforeEach} from 'vitest';
 // ── Imports (after mocks) ─────────────────────────────────────────────────────
 
 import ThunderIDRoot from '../../src/runtime/components/ThunderIDRoot';
-import {getSelfFlowsStateKey, getUserProfileStateKey} from '../../src/runtime/utils/stateKeys';
+import {
+  getPreferencesOverrideStateKey,
+  getSelfFlowsStateKey,
+  getUserProfileStateKey,
+} from '../../src/runtime/utils/stateKeys';
 import {useRuntimeConfig} from '#imports';
 
 // ── Module mocks ──────────────────────────────────────────────────────────────
@@ -25,7 +29,8 @@ vi.mock('@thunderid/vue', () => ({
   I18nProvider: {name: 'I18nProvider'},
 }));
 
-vi.mock('@thunderid/browser', () => ({
+vi.mock('@thunderid/browser', async (importOriginal) => ({
+  deepMerge: (await importOriginal<typeof import('@thunderid/browser')>()).deepMerge,
   generateFlattenedUserProfile: vi.fn((_user: any, _schemas: any) => ({email: 'updated@example.com'})),
 }));
 
@@ -276,5 +281,48 @@ describe('ThunderIDRoot component', () => {
 
     expect(root.type).toBe(I18nProvider);
     expect(root.props.preferences).toEqual(i18nPrefs);
+  });
+
+  // ── Preferences given to reInitialize at runtime ──────────────────────────
+
+  it('applies runtime preferences on top of the configured ones', () => {
+    mockStateStore.set(getPreferencesOverrideStateKey(), {
+      value: {i18n: {language: 'fr-FR'}, theme: {mode: 'dark', overrides: {colors: {primary: {main: '#e5484d'}}}}},
+    });
+
+    const renderFn = buildRenderFn({i18n: {fallbackLanguage: 'en-US'}, theme: {mode: 'light'}});
+    const root = renderFn();
+
+    expect(root.props.preferences).toEqual({fallbackLanguage: 'en-US', language: 'fr-FR'});
+    const theme = findByType(root, ThemeProvider);
+    expect(theme!.props.mode).toBe('dark');
+    expect(theme!.props.theme).toEqual({colors: {primary: {main: '#e5484d'}}});
+  });
+
+  it('follows a runtime change, and goes back to the configured preferences when it is removed', () => {
+    const renderFn = buildRenderFn({theme: {mode: 'light'}});
+
+    expect(findByType(renderFn(), ThemeProvider)!.props.mode).toBe('light');
+    expect(findByType(renderFn(), ThemeProvider)!.props.theme).toBeUndefined();
+
+    mockStateStore.get(getPreferencesOverrideStateKey())!.value = {theme: {mode: 'dark'}};
+    // The mocked state is not reactive, so a fresh setup stands in for the re-render.
+    expect(findByType(buildRenderFn({theme: {mode: 'light'}})(), ThemeProvider)!.props.mode).toBe('dark');
+
+    mockStateStore.get(getPreferencesOverrideStateKey())!.value = undefined;
+    expect(findByType(buildRenderFn({theme: {mode: 'light'}})(), ThemeProvider)!.props.mode).toBe('light');
+  });
+
+  it('passes a runtime text direction to the theme', () => {
+    mockStateStore.set(getPreferencesOverrideStateKey(), {value: {theme: {direction: 'rtl'}}});
+
+    expect(findByType(buildRenderFn(undefined)(), ThemeProvider)!.props.theme).toEqual({direction: 'rtl'});
+  });
+
+  it('applies runtime preferences when none are configured, whatever the runtime config holds there', () => {
+    mockStateStore.set(getPreferencesOverrideStateKey(), {value: {theme: {mode: 'dark'}}});
+
+    expect(findByType(buildRenderFn('' as any)(), ThemeProvider)!.props.mode).toBe('dark');
+    expect(findByType(buildRenderFn(undefined)(), ThemeProvider)!.props.mode).toBe('dark');
   });
 });

@@ -203,7 +203,8 @@ export type ThunderIDContextProps = {
    * @remarks
    * This can be partial configuration to update only specific fields.
    *
-   * @param config - New configuration to re-initialize the client with.
+   * @param config - New configuration to re-initialize the client with. `preferences` are applied on top of
+   * the provider's `preferences`, and replace those of an earlier call.
    * @returns Promise resolving to boolean indicating success.
    */
   reInitialize: (config: Partial<ThunderIDReactConfig>) => Promise<boolean>;

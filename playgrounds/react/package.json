@@ -20,6 +20,7 @@
     "@mui/material": "^7.3.11",
     "@mui/x-data-grid": "^8.29.5",
     "@thunderid/browser": "workspace:*",
+    "@thunderid/devtools": "workspace:*",
     "@thunderid/react": "workspace:*",
     "react": "catalog:",
     "react-dom": "catalog:"

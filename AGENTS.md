@@ -87,6 +87,9 @@ shared utils). Every other package depends on it, directly or transitively:
 - `@thunderid/nuxt` → `@thunderid/node` + `@thunderid/vue`.
 - `@thunderid/express` → `@thunderid/node`.
 - `@thunderid/react-router`, `@thunderid/tanstack-router` → `@thunderid/react`.
+- `@thunderid/devtools` → `@thunderid/browser`. The development-only configuration panel. It is framework-free; its
+  `/react`, `/vue`, `/nextjs` and `/nuxt` entries are the components that mount it for each of those SDKs. Next.js and
+  Nuxt keep their configuration on the server, so there the panel changes `preferences` only.
 
 **Before adding a helper/util/constant to a framework package, check whether it belongs lower in this
 hierarchy instead.** If the same logic would be needed by more than one framework package (or you're about to
@@ -205,6 +208,7 @@ packages/
   express/          Express middleware
   react-router/     React Router integration
   tanstack-router/  TanStack Router integration
+  devtools/         Development-only configuration panel (framework-free, with an entry per framework SDK)
 playgrounds/        Playground apps that exercise the SDKs from source (not published)
 tests/e2e/          Playwright suite driving the quickstarts against a real ThunderID server
 ```

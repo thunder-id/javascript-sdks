@@ -73,6 +73,7 @@ const NO_RELEASE_LABEL = 'skip-changelog';
 const TITLES = {
   'better-auth': 'ThunderID Better Auth SDK',
   browser: 'ThunderID Browser SDK',
+  devtools: 'ThunderID DevTools',
   express: 'ThunderID Express SDK',
   javascript: 'ThunderID JavaScript SDK',
   nextjs: 'ThunderID Next.js SDK',

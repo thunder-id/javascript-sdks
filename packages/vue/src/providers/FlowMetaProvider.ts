@@ -204,6 +204,34 @@ const FlowMetaProvider: Component = defineComponent({
       },
     );
 
+    // Turned off, there is no metadata; turned on again, it is loaded.
+    watch(
+      () => props.enabled,
+      (): void => {
+        fetchFlowMeta().catch((): void => undefined);
+      },
+    );
+
+    // A language set other than through `switchLanguage`, such as a changed `preferences.i18n.language`,
+    // still needs that language's metadata, as `switchLanguage` would load it.
+    watch(
+      () => i18nContext?.currentLanguage.value,
+      async (language: string | undefined): Promise<void> => {
+        const metaLanguage: string | undefined = (meta.value?.i18n as {language?: string} | undefined)?.language;
+
+        if (!props.enabled || !language || !meta.value || metaLanguage === language) return;
+
+        try {
+          const result: FlowMetadataResponse | null = await loadMeta(language);
+
+          // Kept only while it is still the language in use.
+          if (result && i18nContext?.currentLanguage.value === language) meta.value = result;
+        } catch (err: unknown) {
+          error.value = err instanceof Error ? err : new Error(String(err));
+        }
+      },
+    );
+
     onMounted(() => {
       // Seeded from SSR (or another caller) — skip the redundant first client-side fetch.
       if (props.initialMeta) return;

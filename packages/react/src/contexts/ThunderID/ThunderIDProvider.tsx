@@ -17,6 +17,7 @@ import {
   EmbeddedRecoveryFlowRequest,
   EmbeddedRecoveryFlowResponse,
   createPackageComponentLogger,
+  deepMerge,
   getVendorPrefix,
   resolveRequestBaseUrl,
   resolveResourceEndpoint,
@@ -62,7 +63,7 @@ const ThunderIDProvider: FC<PropsWithChildren<ThunderIDProviderProps>> = ({
   children,
   extensions,
   scopes,
-  preferences,
+  preferences: preferencesProp,
   signInUrl,
   signUpUrl,
   organizationHandle,
@@ -83,6 +84,17 @@ const ThunderIDProvider: FC<PropsWithChildren<ThunderIDProviderProps>> = ({
   configureEmotionNonce(cspNonce, vendor);
 
   const reRenderCheckRef: RefObject<boolean> = useRef(false);
+  // Preferences given to `reInitialize`, applied on top of the `preferences` prop.
+  const [preferencesOverride, setPreferencesOverride] = useState<ThunderIDReactConfig['preferences']>(undefined);
+  const preferences: ThunderIDReactConfig['preferences'] = useMemo(
+    () => (preferencesOverride ? deepMerge(preferencesProp ?? {}, preferencesOverride) : preferencesProp),
+    [preferencesProp, preferencesOverride],
+  );
+  // The session update runs from listeners set up once, so it reads the preferences from here, not
+  // from the render it was set up in.
+  const preferencesRef: RefObject<ThunderIDReactConfig['preferences']> = useRef(preferences);
+
+  preferencesRef.current = preferences;
   const client: ThunderIDReactClient = useMemo(() => new ThunderIDReactClient(instanceId), [instanceId]);
   const invalidator: ResourceInvalidator = useMemo(() => createResourceInvalidator(), []);
   const storageManagerRef: any = useRef<any>(null);
@@ -153,7 +165,7 @@ const ThunderIDProvider: FC<PropsWithChildren<ThunderIDProviderProps>> = ({
         setBaseUrl(resolvedBaseUrl);
       }
 
-      const shouldFetchProfile: boolean = preferences?.user?.fetchUserProfile !== false;
+      const shouldFetchProfile: boolean = preferencesRef.current?.user?.fetchUserProfile !== false;
       const claims: User = extractUserClaimsFromIdToken(decodedToken) as User;
       setCurrentOrganizationUnit(getCurrentOrganizationUnitFromClaims(decodedToken as Record<string, unknown>));
       let profileData = claims;
@@ -580,7 +592,19 @@ const ThunderIDProvider: FC<PropsWithChildren<ThunderIDProviderProps>> = ({
 
   const reInitialize: (reInitConfig: any) => Promise<any> = useCallback(
     async (reInitConfig: any): Promise<any> => {
-      const result: any = await client.reInitialize(reInitConfig);
+      const {preferences: nextPreferences, ...clientConfig}: Partial<ThunderIDReactConfig> = reInitConfig ?? {};
+
+      // Preferences are held by this provider, not the client. The ones given here are applied on
+      // top of the `preferences` prop, and replace those of an earlier call.
+      if (nextPreferences !== undefined) {
+        setPreferencesOverride(nextPreferences);
+      }
+
+      if (nextPreferences !== undefined && Object.keys(clientConfig).length === 0) {
+        return true;
+      }
+
+      const result: any = await client.reInitialize(clientConfig);
 
       // Refresh React state from the reinitialized client so the context (config.endpoints,
       // baseUrl, discovery) reflects the new configuration instead of the pre-reinitialization state.
@@ -698,6 +722,7 @@ const ThunderIDProvider: FC<PropsWithChildren<ThunderIDProviderProps>> = ({
       <I18nProvider preferences={preferences?.i18n} vendor={getVendorPrefix(config.vendor)}>
         <FlowMetaProvider enabled={preferences?.resolveFromMeta !== false} namespace={namespace}>
           <ThemeProvider
+            mode={preferences?.theme?.mode}
             theme={{
               ...preferences?.theme?.overrides,
               direction: preferences?.theme?.direction,

@@ -17,6 +17,7 @@ JavaScript SDKs for ThunderID. Provides authentication and user management for b
 | [`@thunderid/express`](packages/express) | ![npm](https://img.shields.io/npm/v/@thunderid/express) | Express.js SDK |
 | [`@thunderid/tanstack-router`](packages/tanstack-router) | ![npm](https://img.shields.io/npm/v/@thunderid/tanstack-router) | TanStack Router integration |
 | [`@thunderid/better-auth`](packages/better-auth) | ![npm](https://img.shields.io/npm/v/@thunderid/better-auth) | Better Auth provider helper |
+| [`@thunderid/devtools`](packages/devtools) | ![npm](https://img.shields.io/npm/v/@thunderid/devtools) | Development-only panel for changing the SDK configuration from the running app |
 
 ## Contributing
 

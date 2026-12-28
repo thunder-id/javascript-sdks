@@ -13,6 +13,7 @@ import {
   User,
   UserProfile,
   ThunderIDRuntimeError,
+  deepMerge,
   getVendorPrefix,
   CurrentOrganizationUnit,
   ServerError,
@@ -93,7 +94,7 @@ const ThunderIDClientProvider: FC<PropsWithChildren<ThunderIDClientProviderProps
   signOut,
   signUp,
   handleOAuthCallback,
-  preferences,
+  preferences: preferencesProp,
   isSignedIn,
   signInUrl,
   signUpUrl,
@@ -108,6 +109,13 @@ const ThunderIDClientProvider: FC<PropsWithChildren<ThunderIDClientProviderProps
   vendor,
   initialMeta = null,
 }: PropsWithChildren<ThunderIDClientProviderProps>) => {
+  // Preferences given to `reInitialize`, applied on top of the `preferences` prop.
+  const [preferencesOverride, setPreferencesOverride] =
+    useState<ThunderIDClientProviderProps['preferences']>(undefined);
+  const preferences: ThunderIDClientProviderProps['preferences'] = useMemo(
+    () => (preferencesOverride ? deepMerge(preferencesProp ?? {}, preferencesOverride) : preferencesProp),
+    [preferencesProp, preferencesOverride],
+  );
   const reRenderCheckRef: RefObject<boolean> = useRef(false);
   const router: AppRouterInstance = useRouter();
   const searchParams: ReadonlyURLSearchParams = useSearchParams();
@@ -501,9 +509,22 @@ const ThunderIDClientProvider: FC<PropsWithChildren<ThunderIDClientProviderProps
       isSignedIn,
       meta: initialMeta ?? null,
       organizationHandle,
+      preferences,
       // Telemetry runs in the browser SDK; the Next.js SDK does not report yet.
       telemetry: {track: () => undefined, trackPageView: () => undefined},
-      reInitialize: unsupported('reInitialize'),
+      // The configuration lives on the server, so only preferences can change here. They are applied
+      // on top of the `preferences` prop, and replace those of an earlier call.
+      reInitialize: (config: Parameters<ReactThunderIDContextProps['reInitialize']>[0]): Promise<boolean> => {
+        const {preferences: nextPreferences, ...rest} = config ?? {};
+
+        if (Object.keys(rest).length > 0) {
+          return unsupported('reInitialize')();
+        }
+
+        setPreferencesOverride(nextPreferences);
+
+        return Promise.resolve(true);
+      },
       recover: unsupported('recover'),
       resolveFlowTemplateLiterals: (text: string | undefined): string => text ?? '',
       scopes,
@@ -527,6 +548,7 @@ const ThunderIDClientProvider: FC<PropsWithChildren<ThunderIDClientProviderProps
       isLoading,
       isSignedIn,
       organizationHandle,
+      preferences,
       scopes,
       signInUrl,
       signUpUrl,

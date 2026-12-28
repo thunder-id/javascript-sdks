@@ -22,6 +22,7 @@ import {
   TokenResponse,
   EmbeddedSignInFlowResponse,
   Preferences,
+  deepMerge,
   getVendorPrefix,
   resolveRequestBaseUrl,
   resolveResourceEndpoint,
@@ -30,6 +31,8 @@ import {
 import {
   type AppContext,
   type Component,
+  computed,
+  type ComputedRef,
   defineComponent,
   getCurrentInstance,
   h,
@@ -235,6 +238,12 @@ const ThunderIDProvider: Component = defineComponent({
     let loadingCheckInterval: ReturnType<typeof setInterval> | undefined;
 
     // ── Build config from props ──
+    // Preferences given to `reInitialize`, applied on top of the `preferences` prop.
+    const preferencesOverride: Ref<Preferences | undefined> = ref(undefined);
+    const preferences: ComputedRef<Preferences | undefined> = computed(() =>
+      preferencesOverride.value ? deepMerge(props.preferences ?? {}, preferencesOverride.value) : props.preferences,
+    );
+
     function buildConfig(): ThunderIDVueConfig {
       return {
         afterSignInUrl: props.afterSignInUrl ?? window.location.origin,
@@ -270,7 +279,7 @@ const ThunderIDProvider: Component = defineComponent({
           resolvedBaseUrl.value = baseUrl;
         }
 
-        const shouldFetchProfile: boolean = props.preferences?.user?.fetchUserProfile !== false;
+        const shouldFetchProfile: boolean = preferences.value?.user?.fetchUserProfile !== false;
         const claims: User = extractUserClaimsFromIdToken(decodedToken);
         let profileData: User = claims;
         const currentSignInStatus: boolean = await client.isSignedIn();
@@ -435,9 +444,23 @@ const ThunderIDProvider: Component = defineComponent({
       isLoading,
       isSignedIn,
       organizationHandle: props.organizationHandle,
-      preferences: props.preferences,
+      get preferences(): Preferences | undefined {
+        return preferences.value;
+      },
       reInitialize: async (config: any): Promise<boolean> => {
-        const result: boolean = await client.reInitialize(config);
+        const {preferences: nextPreferences, ...clientConfig}: Partial<ThunderIDVueConfig> = config ?? {};
+
+        // Preferences are held by this provider, not the client. The ones given here are applied on
+        // top of the `preferences` prop, and replace those of an earlier call.
+        if (nextPreferences !== undefined) {
+          preferencesOverride.value = nextPreferences;
+        }
+
+        if (nextPreferences !== undefined && Object.keys(clientConfig).length === 0) {
+          return true;
+        }
+
+        const result: boolean = await client.reInitialize(clientConfig);
         return typeof result === 'boolean' ? result : true;
       },
       signIn,
@@ -607,41 +630,51 @@ const ThunderIDProvider: Component = defineComponent({
     return (): any =>
       h(
         I18nProvider,
-        {vendor},
+        {preferences: preferences.value?.i18n, vendor},
         {
           default: (): any =>
             h(
               FlowMetaProvider,
-              {enabled: true},
+              {enabled: preferences.value?.resolveFromMeta !== false},
               {
                 default: (): any =>
-                  h(ThemeProvider, null, {
-                    default: (): any =>
-                      h(FlowProvider, null, {
-                        default: (): any =>
-                          h(
-                            UserProvider,
-                            {
-                              onUpdateProfile: (updatedUser: User): void => {
-                                user.value = updatedUser;
-                                userProfile.value = {
-                                  flattenedProfile: generateFlattenedUserProfile(updatedUser),
-                                  profile: updatedUser,
-                                };
+                  h(
+                    ThemeProvider,
+                    {
+                      mode: preferences.value?.theme?.mode,
+                      theme:
+                        preferences.value?.theme?.overrides || preferences.value?.theme?.direction
+                          ? {...preferences.value.theme.overrides, direction: preferences.value.theme.direction}
+                          : undefined,
+                    },
+                    {
+                      default: (): any =>
+                        h(FlowProvider, null, {
+                          default: (): any =>
+                            h(
+                              UserProvider,
+                              {
+                                onUpdateProfile: (updatedUser: User): void => {
+                                  user.value = updatedUser;
+                                  userProfile.value = {
+                                    flattenedProfile: generateFlattenedUserProfile(updatedUser),
+                                    profile: updatedUser,
+                                  };
+                                },
+                                profile: userProfile.value,
+                                revalidateProfile: async (): Promise<void> => {
+                                  await updateSession();
+                                },
+                                selfFlows: selfFlows.value,
+                                userSchema: userSchema.value,
                               },
-                              profile: userProfile.value,
-                              revalidateProfile: async (): Promise<void> => {
-                                await updateSession();
+                              {
+                                default: (): any => slots['default']?.(),
                               },
-                              selfFlows: selfFlows.value,
-                              userSchema: userSchema.value,
-                            },
-                            {
-                              default: (): any => slots['default']?.(),
-                            },
-                          ),
-                      }),
-                  }),
+                            ),
+                        }),
+                    },
+                  ),
               },
             ),
         },

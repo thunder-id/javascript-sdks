@@ -166,6 +166,16 @@ const I18nProvider: FC<PropsWithChildren<I18nProviderProps>> = ({
 
   const [currentLanguage, setCurrentLanguage] = useState<string>(determineInitialLanguage);
 
+  // Follow a change of the configured language after mount.
+  const [seededLanguage, setSeededLanguage] = useState<string | undefined>(preferences?.language);
+
+  if (preferences?.language !== seededLanguage) {
+    setSeededLanguage(preferences?.language);
+    if (preferences?.language) {
+      setCurrentLanguage(preferences.language);
+    }
+  }
+
   // Bundles injected at runtime (e.g., from flow metadata i18n translations).
   // These take precedence over defaults but are overridden by prop-provided bundles.
   const [injectedBundles, setInjectedBundles] = useState<Record<string, I18nBundle>>({});

@@ -22,6 +22,7 @@ import {
   ref,
   watch,
   type Component,
+  type ComputedRef,
   type PropType,
   type Ref,
   type SetupContext,
@@ -149,18 +150,26 @@ const I18nProvider: Component = defineComponent({
   setup(props: I18nProviderProps, {slots}: SetupContext): () => VNode {
     const defaultBundles: Record<string, I18nBundle> = getDefaultI18nBundles();
 
-    const storageStrategy: I18nStorageStrategy = props.preferences?.storageStrategy ?? 'cookie';
-    const storageKey: string = props.preferences?.storageKey ?? `${getVendorPrefix(props.vendor)}-i18n-language`;
     const urlParamConfig: string | false =
       props.preferences?.urlParam === undefined ? DEFAULT_URL_PARAM : props.preferences.urlParam;
 
-    const resolvedCookieDomain: string | undefined =
-      storageStrategy === 'cookie'
-        ? (props.preferences?.cookieDomain ??
-          (typeof window !== 'undefined' ? deriveRootDomain(window.location.hostname) : undefined))
-        : undefined;
+    // Follows the preferences, so a storage changed after mount (for example through `reInitialize`)
+    // is the one a later language change is written to.
+    const storageAdapter: ComputedRef<StorageAdapter> = computed((): StorageAdapter => {
+      const storageStrategy: I18nStorageStrategy = props.preferences?.storageStrategy ?? 'cookie';
+      const storageKey: string = props.preferences?.storageKey ?? `${getVendorPrefix(props.vendor)}-i18n-language`;
+      const resolvedCookieDomain: string | undefined =
+        storageStrategy === 'cookie'
+          ? (props.preferences?.cookieDomain ??
+            (typeof window !== 'undefined' ? deriveRootDomain(window.location.hostname) : undefined))
+          : undefined;
 
-    const storage: StorageAdapter = createStorageAdapter(storageStrategy, storageKey, resolvedCookieDomain);
+      return createStorageAdapter(storageStrategy, storageKey, resolvedCookieDomain);
+    });
+    const storage: StorageAdapter = {
+      read: (): string | null => storageAdapter.value.read(),
+      write: (language: string): void => storageAdapter.value.write(language),
+    };
 
     // Determine initial language
     const determineInitialLanguage = (): string => {
@@ -180,7 +189,9 @@ const I18nProvider: Component = defineComponent({
     };
 
     const currentLanguage: Ref<string> = ref(determineInitialLanguage());
-    const fallbackLanguage: string = props.preferences?.fallbackLanguage || TranslationBundleConstants.FALLBACK_LOCALE;
+    const fallbackLanguage: ComputedRef<string> = computed(
+      (): string => props.preferences?.fallbackLanguage || TranslationBundleConstants.FALLBACK_LOCALE,
+    );
 
     // Bundles injected at runtime (e.g., from flow metadata translations).
     const injectedBundles: Ref<Record<string, I18nBundle>> = ref({});
@@ -255,6 +266,14 @@ const I18nProvider: Component = defineComponent({
       return merged;
     });
 
+    // Follow a change of the configured language after mount.
+    watch(
+      () => props.preferences?.language,
+      (language: string | undefined): void => {
+        if (language) currentLanguage.value = language;
+      },
+    );
+
     // Persist language changes to storage
     watch(currentLanguage, (lang: string): void => {
       storage.write(lang);
@@ -268,8 +287,8 @@ const I18nProvider: Component = defineComponent({
         translation = currentBundle.translations[key];
       }
 
-      if (!translation && currentLanguage.value !== fallbackLanguage) {
-        const fallbackBundle: I18nBundle | undefined = mergedBundlesComputed.value[fallbackLanguage];
+      if (!translation && currentLanguage.value !== fallbackLanguage.value) {
+        const fallbackBundle: I18nBundle | undefined = mergedBundlesComputed.value[fallbackLanguage.value];
         if (fallbackBundle?.translations[key]) {
           translation = fallbackBundle.translations[key];
         }
@@ -297,7 +316,9 @@ const I18nProvider: Component = defineComponent({
     const context: I18nContextValue = {
       bundles: readonly(mergedBundlesComputed),
       currentLanguage: readonly(currentLanguage),
-      fallbackLanguage,
+      get fallbackLanguage(): string {
+        return fallbackLanguage.value;
+      },
       injectBundles,
       setLanguage,
       t,
