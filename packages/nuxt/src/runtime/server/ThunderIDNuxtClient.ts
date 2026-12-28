@@ -110,7 +110,6 @@ class ThunderIDNuxtClient extends ThunderIDNodeClient<ThunderIDNuxtClientConfig>
 
   override async signIn(...args: any[]): Promise<any> {
     const arg0: unknown = args[0];
-    const arg1: unknown = args[1];
 
     // An embedded (app-native) sign-in flow payload initiates or continues a `POST /flow/execute`
     // step (identified by `applicationId` for a new flow or `executionId` to continue one). This
@@ -123,15 +122,17 @@ class ThunderIDNuxtClient extends ThunderIDNodeClient<ThunderIDNuxtClientConfig>
       ('executionId' in (arg0 as object) || 'applicationId' in (arg0 as object));
 
     if (isEmbeddedFlowPayload) {
-      const request: {flowSecret?: string; url?: string} =
-        typeof arg1 === 'object' && arg1 !== null ? (arg1 as {flowSecret?: string; url?: string}) : {};
       const configData: ThunderIDNuxtConfig = (await this.getStorageManager().getConfigData()) as ThunderIDNuxtConfig;
 
+      // The flow endpoint and the Flow Secret come only from the configuration. A per-call override would let an
+      // app that forwards browser input here send the secret to a host the caller picks. A redirect is not
+      // followed for the same reason.
       return executeEmbeddedSignInFlow({
         baseUrl: configData?.baseUrl,
-        flowSecret: request.flowSecret ?? configData?.flowSecret,
+        flowSecret: configData?.flowSecret,
         payload: arg0,
-        url: resolveResourceEndpoint('flowExecute', configData, request.url),
+        redirect: 'manual',
+        url: resolveResourceEndpoint('flowExecute', configData),
       });
     }
 
@@ -196,6 +197,7 @@ class ThunderIDNuxtClient extends ThunderIDNodeClient<ThunderIDNuxtClientConfig>
         headers: {
           Authorization: `Bearer ${await this.getAccessToken(sessionId)}`,
         },
+        redirect: 'manual',
       });
 
       return profile;
@@ -224,6 +226,7 @@ class ThunderIDNuxtClient extends ThunderIDNodeClient<ThunderIDNuxtClientConfig>
       headers: {
         Authorization: `Bearer ${await this.getAccessToken(sessionId)}`,
       },
+      redirect: 'manual',
       url: resolveResourceEndpoint('usersMeOrganizationUnits', configData),
     });
   }
@@ -235,7 +238,12 @@ class ThunderIDNuxtClient extends ThunderIDNodeClient<ThunderIDNuxtClientConfig>
   public async getMeRequestConfig(
     sessionId: string,
     endpoint: 'usersMeAgents' | 'usersMeSessions',
-  ): Promise<{baseUrl: string | undefined; headers: Record<string, string>; url: string | undefined}> {
+  ): Promise<{
+    baseUrl: string | undefined;
+    headers: Record<string, string>;
+    redirect: 'manual';
+    url: string | undefined;
+  }> {
     const configData: ThunderIDNuxtClientConfig = await this.getConfiguration();
 
     return {
@@ -243,6 +251,7 @@ class ThunderIDNuxtClient extends ThunderIDNodeClient<ThunderIDNuxtClientConfig>
       headers: {
         Authorization: `Bearer ${await this.getAccessToken(sessionId)}`,
       },
+      redirect: 'manual',
       url: resolveResourceEndpoint(endpoint, configData),
     };
   }
@@ -270,6 +279,7 @@ class ThunderIDNuxtClient extends ThunderIDNodeClient<ThunderIDNuxtClientConfig>
         headers: {
           Authorization: `Bearer ${await this.getAccessToken(sessionId)}`,
         },
+        redirect: 'manual',
       });
 
       return {
@@ -296,6 +306,7 @@ class ThunderIDNuxtClient extends ThunderIDNodeClient<ThunderIDNuxtClientConfig>
         headers: {
           Authorization: `Bearer ${await this.getAccessToken(sessionId)}`,
         },
+        redirect: 'manual',
         payload: (config as any)?.payload ?? config,
       });
     } catch (error) {
@@ -326,6 +337,7 @@ class ThunderIDNuxtClient extends ThunderIDNodeClient<ThunderIDNuxtClientConfig>
       headers: {
         Authorization: `Bearer ${await this.getAccessToken(sessionId)}`,
       },
+      redirect: 'manual',
       payload,
     });
   }
@@ -350,6 +362,7 @@ class ThunderIDNuxtClient extends ThunderIDNodeClient<ThunderIDNuxtClientConfig>
       headers: {
         Authorization: `Bearer ${await this.getAccessToken(sessionId)}`,
       },
+      redirect: 'manual',
     });
   }
 

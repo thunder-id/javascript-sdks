@@ -159,6 +159,8 @@ describe('getValidAccessToken — successful refresh', () => {
     const [url, init] = fetchMock.mock.calls[0] as [string, RequestInit];
     expect(url).toBe('https://localhost:8090/oauth2/token');
     expect(init.method).toBe('POST');
+    // A redirect must not take the client secret and refresh token to another host.
+    expect(init.redirect).toBe('manual');
 
     const bodyParams = new URLSearchParams(init.body as string);
     expect(bodyParams.get('grant_type')).toBe('refresh_token');

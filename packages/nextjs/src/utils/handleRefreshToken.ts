@@ -69,6 +69,8 @@ const handleRefreshToken = async (
       body: body.toString(),
       headers: {'Content-Type': 'application/x-www-form-urlencoded'},
       method: 'POST',
+      // The request carries the client secret and the refresh token, so it is not sent on to another host.
+      redirect: 'manual',
     });
   } catch (fetchError) {
     throw new Error(

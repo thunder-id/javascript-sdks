@@ -651,6 +651,7 @@ class ThunderIDNodeClient<T extends ThunderIDNodeConfig = ThunderIDNodeConfig> e
       headers: {
         Authorization: `Bearer ${await this.getAccessToken(userId)}`,
       },
+      redirect: 'manual',
       payload,
       url: resolveResourceEndpoint('usersMeCredentials', configData),
     });
@@ -672,6 +673,7 @@ class ThunderIDNodeClient<T extends ThunderIDNodeConfig = ThunderIDNodeConfig> e
       headers: {
         Authorization: `Bearer ${await this.getAccessToken(userId)}`,
       },
+      redirect: 'manual',
       payload,
       url: resolveResourceEndpoint('flowExecute', configData),
     });
@@ -684,7 +686,12 @@ class ThunderIDNodeClient<T extends ThunderIDNodeConfig = ThunderIDNodeConfig> e
   private async managementRequestConfig(
     key: 'flows' | 'users' | 'userTypes',
     userId?: string,
-  ): Promise<{baseUrl: string | undefined; headers: {Authorization: string}; url: string | undefined}> {
+  ): Promise<{
+    baseUrl: string | undefined;
+    headers: {Authorization: string};
+    redirect: 'manual';
+    url: string | undefined;
+  }> {
     const configData: AuthClientConfig<T> = await this.getStorageManager().getConfigData();
 
     return {
@@ -692,6 +699,7 @@ class ThunderIDNodeClient<T extends ThunderIDNodeConfig = ThunderIDNodeConfig> e
       headers: {
         Authorization: `Bearer ${await this.getAccessToken(userId)}`,
       },
+      redirect: 'manual',
       url: resolveResourceEndpoint(key, configData),
     };
   }
@@ -736,7 +744,12 @@ class ThunderIDNodeClient<T extends ThunderIDNodeConfig = ThunderIDNodeConfig> e
     key: ManagementResourceKey,
     sessionId?: string,
     explicitUrl?: string,
-  ): Promise<{baseUrl: string | undefined; headers: {Authorization: string}; url: string | undefined}> {
+  ): Promise<{
+    baseUrl: string | undefined;
+    headers: {Authorization: string};
+    redirect: 'manual';
+    url: string | undefined;
+  }> {
     const configData: AuthClientConfig<T> = await this.getStorageManager().getConfigData();
     const accessToken: string | undefined = await this.getAccessToken(sessionId);
 
@@ -753,6 +766,7 @@ class ThunderIDNodeClient<T extends ThunderIDNodeConfig = ThunderIDNodeConfig> e
       headers: {
         Authorization: `Bearer ${accessToken}`,
       },
+      redirect: 'manual',
       url: resolveResourceEndpoint(key, configData, explicitUrl),
     };
   }
