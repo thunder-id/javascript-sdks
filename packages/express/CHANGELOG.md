@@ -1,3 +1,12 @@
+## 1.28.3
+
+### ✨ Improvements
+
+- Harden the outbound requests of the server-side SDKs by @brionmario in
+  https://github.com/thunder-id/javascript-sdks/pull/236
+
+**Full Changelog**: https://github.com/thunder-id/javascript-sdks/compare/express/v1.28.2...express/v1.28.3
+
 ## 1.28.2
 
 Released because it depends on @thunderid/node, which this release also updates.
