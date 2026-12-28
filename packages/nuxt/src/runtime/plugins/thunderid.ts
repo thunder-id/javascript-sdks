@@ -1,7 +1,7 @@
 // Copyright 2025 The ThunderID Authors
 // SPDX-License-Identifier: Apache-2.0
 
-import {getRedirectBasedSignUpUrl} from '@thunderid/browser';
+import {getRedirectBasedSignUpUrl, SessionStore, StorageManager} from '@thunderid/browser';
 import {VendorConstants} from '@thunderid/node';
 import type {AttributeSchema, FlowMetadataResponse, UserProfile} from '@thunderid/node';
 import {ThunderIDPlugin, THUNDERID_KEY} from '@thunderid/vue';
@@ -10,7 +10,7 @@ import {computed} from 'vue';
 import type {ComputedRef, Ref} from 'vue';
 import ThunderIDRoot from '../components/ThunderIDRoot';
 import NuxtAPIRoutes from '../constants/NuxtAPIRoutes';
-import type {ThunderIDAuthState, ThunderIDSSRData} from '../types';
+import type {ThunderIDAuthState, ThunderIDNuxtConfig, ThunderIDSSRData} from '../types';
 import {getAuthStateKey, getFlowMetaStateKey, getUserProfileStateKey, getUserSchemaStateKey} from '../utils/stateKeys';
 import type {NuxtApp} from '#app';
 import {defineNuxtPlugin, useState, useRequestEvent, useRuntimeConfig, navigateTo} from '#app';
@@ -204,6 +204,16 @@ export default defineNuxtPlugin((nuxtApp: NuxtApp) => {
 
   const noop = async (): Promise<any> => undefined;
 
+  // Keeps what a flow needs after a redirect to an identity provider, such as its challenge token, for this tab.
+  // Browser only: the server renders for every user, so it has nowhere to keep one user's flow.
+  const storageManager: StorageManager<ThunderIDNuxtConfig> | undefined = import.meta.client
+    ? new StorageManager<ThunderIDNuxtConfig>(
+        publicConfig.clientId ? `instance_0-${publicConfig.clientId}` : 'instance_0',
+        new SessionStore(),
+        vendor,
+      )
+    : undefined;
+
   // ── 4. Provide THUNDERID_KEY at the app level ────────────────────────────
   nuxtApp.vueApp.provide(THUNDERID_KEY, {
     afterSignInUrl: publicConfig.afterSignInUrl,
@@ -215,6 +225,8 @@ export default defineNuxtPlugin((nuxtApp: NuxtApp) => {
     getAccessToken,
     getDecodedIdToken: noop,
     getIdToken: noop,
+    // The Vue context types it as always present; the components that read it accept its absence on the server.
+    getStorageManager: () => storageManager as StorageManager<ThunderIDNuxtConfig>,
     http: {request: noop, requestAll: noop},
     instanceId: 0,
     isInitialized,

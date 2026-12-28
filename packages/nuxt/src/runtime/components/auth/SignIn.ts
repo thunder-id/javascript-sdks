@@ -158,10 +158,6 @@ const SignIn: Component = defineComponent({
       persistExecutionId(null);
       isFlowInitialized.value = false;
       await setChallengeToken(null);
-      const sm = getStorageManager?.();
-      if (sm) {
-        await sm.removeHybridDataParameter('authId');
-      }
       isTimeoutDisabled.value = false;
       oauthCodeProcessedFlag.value = false;
     };
@@ -245,6 +241,21 @@ const SignIn: Component = defineComponent({
       }
     };
 
+    /**
+     * Restores the challenge token persisted before an OAuth redirect, unless a step already returned one.
+     */
+    const restoreChallengeToken = async (): Promise<void> => {
+      if (!import.meta.client || challengeTokenRef.current) return;
+      try {
+        const tempData: any = await getStorageManager?.()?.getTemporaryData?.();
+        if (tempData?.challengeToken && !challengeTokenRef.current) {
+          challengeTokenRef.current = tempData.challengeToken as string;
+        }
+      } catch {
+        // Without its token the server refuses the step, and the flow reports that error.
+      }
+    };
+
     // ── Flow completion — establishes redirect via afterSignInUrl ──────────
     // The Nuxt `signIn()` composable synthesizes `{authData: {}, flowStatus:
     // Complete}` once the server has consumed the flow assertion and set the
@@ -278,25 +289,7 @@ const SignIn: Component = defineComponent({
 
       oauthCodeProcessedFlag.value = false;
 
-      // Restore any challenge token persisted before an OAuth redirect.
-      if (import.meta.client) {
-        try {
-          const sm = getStorageManager?.();
-          const tempData: any = await sm?.getTemporaryData?.();
-          if (tempData?.challengeToken) {
-            challengeTokenRef.current = tempData.challengeToken as string;
-          }
-        } catch {
-          // Ignore — the flow will re-fetch a fresh challengeToken from the next response.
-        }
-      }
-
-      if (urlParams.authId) {
-        const sm = getStorageManager?.();
-        if (sm) {
-          await sm.setHybridDataParameter('authId', urlParams.authId);
-        }
-      }
+      await restoreChallengeToken();
 
       const effectiveApplicationId: string | null | undefined = applicationId || urlParams.applicationId;
 
@@ -334,12 +327,7 @@ const SignIn: Component = defineComponent({
           const redirectURL: string | undefined = (response.data as any)?.redirectURL || (response as any)?.redirectURL;
           if (redirectURL && import.meta.client) {
             if (response.executionId) persistExecutionId(response.executionId);
-            if (urlParams.authId) {
-              const sm = getStorageManager?.();
-              if (sm) {
-                await sm.setHybridDataParameter('authId', urlParams.authId);
-              }
-            }
+            await setChallengeToken(response.challengeToken ?? null);
             initiateOAuthRedirect(redirectURL, vendor);
             return;
           }
@@ -429,6 +417,9 @@ const SignIn: Component = defineComponent({
         isSubmitting.value = true;
         flowError.value = null;
 
+        // The callback of a federated sign-in submits as soon as the SDK is ready, ahead of any other restore.
+        await restoreChallengeToken();
+
         const response: EmbeddedSignInFlowResponse = (await signIn({
           executionId: effectiveExecutionId,
           ...(challengeTokenRef.current ? {challengeToken: challengeTokenRef.current} : {}),
@@ -441,13 +432,7 @@ const SignIn: Component = defineComponent({
           const redirectURL: string | undefined = (response.data as any)?.redirectURL || (response as any)?.redirectURL;
           if (redirectURL && import.meta.client) {
             if (response.executionId) persistExecutionId(response.executionId);
-            const urlParams: UrlParams = getUrlParams();
-            if (urlParams.authId) {
-              const sm = getStorageManager?.();
-              if (sm) {
-                await sm.setHybridDataParameter('authId', urlParams.authId);
-              }
-            }
+            await setChallengeToken(response.challengeToken ?? null);
             initiateOAuthRedirect(redirectURL, vendor);
             return;
           }
