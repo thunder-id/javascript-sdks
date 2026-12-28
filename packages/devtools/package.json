@@ -1,6 +1,6 @@
 {
   "name": "@thunderid/devtools",
-  "version": "0.0.0",
+  "version": "0.1.0",
   "description": "Development-only panel for viewing and changing the ThunderID SDK configuration from the running app",
   "keywords": [
     "thunderid",

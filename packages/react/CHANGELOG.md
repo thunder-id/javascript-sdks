@@ -1,3 +1,12 @@
+## 1.38.0
+
+### 🚀 Features
+
+- Add ThunderID DevTools, a development-only panel for configuring the SDK from the running app by @brionmario in
+  https://github.com/thunder-id/javascript-sdks/pull/226
+
+**Full Changelog**: https://github.com/thunder-id/javascript-sdks/compare/react/v1.37.1...react/v1.38.0
+
 ## 1.37.1
 
 Released because it depends on @thunderid/browser, which this release also updates.
