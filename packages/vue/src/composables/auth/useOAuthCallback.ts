@@ -49,7 +49,7 @@ export interface OAuthCallbackPayload {
   inputs: {
     code: string;
     nonce?: string;
-    state?: string;
+    state: string;
   };
 }
 
@@ -130,8 +130,19 @@ export function useOAuthCallback({
         return;
       }
 
+      // The server puts a state in every request it sends to a provider, and compares it only when one comes back.
+      if (!state) {
+        oauthCodeProcessedFlag.value = true;
+        if (tokenValidationFlag) {
+          tokenValidationFlag.value = true;
+        }
+        onError?.(new Error('Missing OAuth state parameter.'));
+        cleanupUrlParams();
+        return;
+      }
+
       const storedFlowId: string | null = sessionStorage.getItem(flowIdStorageKey);
-      const flowIdToUse: string | null = currentFlowId.value || storedFlowId || flowIdFromUrl || state || null;
+      const flowIdToUse: string | null = currentFlowId.value || storedFlowId || flowIdFromUrl || state;
 
       if (!flowIdToUse) {
         oauthCodeProcessedFlag.value = true;
@@ -159,7 +170,7 @@ export function useOAuthCallback({
             inputs: {
               code,
               ...(nonce && {nonce}),
-              ...(state && {state}),
+              state,
             },
           };
 

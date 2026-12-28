@@ -96,7 +96,7 @@ describe('BaseAcceptInvite link states', () => {
   });
 
   it('continues the flow on the return from the identity provider, instead of calling the link invalid', async () => {
-    window.history.replaceState({}, '', '/invite?code=code-1');
+    window.history.replaceState({}, '', '/invite?code=code-1&state=server-state');
     sessionStorage.setItem('thunderid_flow_id', 'flow-1');
     const onSubmit = vi
       .fn()
@@ -104,7 +104,9 @@ describe('BaseAcceptInvite link states', () => {
     const wrapper = mount(BaseAcceptInvite, {global: {provide}, props: {onError: vi.fn(), onSubmit}});
     await flushPromises();
 
-    expect(onSubmit).toHaveBeenCalledWith(expect.objectContaining({flowId: 'flow-1', inputs: {code: 'code-1'}}));
+    expect(onSubmit).toHaveBeenCalledWith(
+      expect.objectContaining({flowId: 'flow-1', inputs: {code: 'code-1', state: 'server-state'}}),
+    );
     expect(wrapper.text()).not.toContain("This link can't be used");
     expect(wrapper.text()).not.toContain('Checking your link...');
 

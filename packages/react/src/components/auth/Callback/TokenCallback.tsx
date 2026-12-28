@@ -4,6 +4,7 @@
 import {EmbeddedSignInFlowStatus, EmbeddedSignInFlowType, navigate as browserNavigate} from '@thunderid/browser';
 import {FC, useEffect, useRef} from 'react';
 import useThunderID from '../../../contexts/ThunderID/useThunderID';
+import {initiateOAuthRedirect} from '../../../utils/oauth';
 
 export interface TokenCallbackProps {
   /**
@@ -61,21 +62,6 @@ export const TokenCallback: FC<TokenCallbackProps> = ({
     url.searchParams.delete('token');
     url.searchParams.delete('type');
     window.history.replaceState({}, '', url.toString());
-  };
-
-  const initiateOAuthRedirect = (redirectURL: string, isRegistrationFlow?: boolean): void => {
-    const redirectUrlObj: URL = new URL(redirectURL);
-    const state: string = redirectUrlObj.searchParams.get('state') || crypto.randomUUID();
-
-    sessionStorage.setItem(
-      `${vendor}_oauth_${state}`,
-      JSON.stringify({
-        path: isRegistrationFlow ? signUpPath : signInPath,
-        timestamp: Date.now(),
-      }),
-    );
-
-    browserNavigate(redirectUrlObj.toString());
   };
 
   const buildSignInPath = (
@@ -150,7 +136,8 @@ export const TokenCallback: FC<TokenCallbackProps> = ({
           sessionStorage.setItem(`${vendor}_execution_id`, nextExecutionId);
 
           if (redirectURL) {
-            initiateOAuthRedirect(redirectURL, isRegistrationFlow);
+            await storageManager?.setFlowChallengeToken(nextExecutionId, response.challengeToken);
+            initiateOAuthRedirect(redirectURL, vendor, isRegistrationFlow ? signUpPath : signInPath);
             return;
           }
         }
@@ -186,9 +173,7 @@ export const TokenCallback: FC<TokenCallbackProps> = ({
         const nextExecutionId: string = response.executionId || executionId;
         sessionStorage.setItem(`${vendor}_execution_id`, nextExecutionId);
 
-        if (response.challengeToken) {
-          await storageManager.setTemporaryDataParameter('challengeToken', response.challengeToken);
-        }
+        await storageManager?.setFlowChallengeToken(nextExecutionId, response.challengeToken);
 
         navigate(buildSignInPath(nextExecutionId, applicationId, isRegistrationFlow));
       } catch (err) {

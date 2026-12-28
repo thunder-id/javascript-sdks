@@ -356,7 +356,7 @@ describe('BaseAcceptInvite link states', () => {
   });
 
   it('stops checking the link when the return from the identity provider answers with a next step', async () => {
-    window.history.replaceState({}, '', '/invite?code=code-1');
+    window.history.replaceState({}, '', '/invite?code=code-1&state=server-state');
     sessionStorage.setItem('thunderid_execution_id', 'exec-1');
     const onSubmit = vi
       .fn()

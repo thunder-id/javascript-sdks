@@ -208,9 +208,11 @@ const DeviceGrant: FC<DeviceGrantProps> = ({
     void (async (): Promise<void> => {
       try {
         const storageManager = await getStorageManager?.();
-        const temporaryData = await storageManager?.getTemporaryData();
-        const storedChallengeToken = temporaryData?.['challengeToken'];
-        if (typeof storedChallengeToken === 'string') {
+        const storedExecutionId = sessionStorage.getItem(executionIdStorageKey);
+        const storedChallengeToken = storedExecutionId
+          ? await storageManager?.getFlowChallengeToken(storedExecutionId)
+          : undefined;
+        if (storedChallengeToken) {
           challengeTokenRef.current = storedChallengeToken;
           setChallengeToken(storedChallengeToken);
         }
@@ -220,7 +222,7 @@ const DeviceGrant: FC<DeviceGrantProps> = ({
         setIsStorageReady(true);
       }
     })();
-  }, [getStorageManager, isInitialized, sdkLoading]);
+  }, [executionIdStorageKey, getStorageManager, isInitialized, sdkLoading]);
 
   const persistExecutionId = useCallback(
     (id: string | null): void => {
@@ -232,15 +234,12 @@ const DeviceGrant: FC<DeviceGrantProps> = ({
   );
 
   const persistChallengeToken = useCallback(
-    async (token: string | null): Promise<void> => {
+    async (token: string | null, flowExecutionId: string | null | undefined): Promise<void> => {
       challengeTokenRef.current = token ?? '';
       setChallengeToken(token ?? '');
       try {
         const storageManager = await getStorageManager();
-        if (storageManager) {
-          if (token) await storageManager.setTemporaryDataParameter('challengeToken', token);
-          else await storageManager.removeTemporaryDataParameter('challengeToken');
-        }
+        if (storageManager && flowExecutionId) await storageManager.setFlowChallengeToken(flowExecutionId, token);
       } catch {
         // The in-memory value is still available for same-page flow continuation.
       }
@@ -262,11 +261,12 @@ const DeviceGrant: FC<DeviceGrantProps> = ({
 
   const applyResponse = useCallback(
     async (response: EmbeddedDeviceGrantFlowResponse): Promise<void> => {
+      const flowExecutionId = response.executionId ?? sessionStorage.getItem(executionIdStorageKey);
       const redirectURL =
         (response.data as Record<string, unknown> | undefined)?.['redirectURL'] ?? response.redirectUrl;
       if (response.type === EmbeddedSignInFlowType.Redirection && typeof redirectURL === 'string') {
         persistExecutionId(response.executionId ?? null);
-        await persistChallengeToken(response.challengeToken ?? null);
+        await persistChallengeToken(response.challengeToken ?? null, flowExecutionId);
         initiateOAuthRedirect(redirectURL, vendor);
         return;
       }
@@ -285,6 +285,7 @@ const DeviceGrant: FC<DeviceGrantProps> = ({
       );
       await persistChallengeToken(
         response.flowStatus === EmbeddedSignInFlowStatus.Incomplete ? (response.challengeToken ?? null) : null,
+        flowExecutionId,
       );
       setComponents(normalized.components);
       setAdditionalData(normalized.additionalData);
@@ -312,7 +313,7 @@ const DeviceGrant: FC<DeviceGrantProps> = ({
 
       setResult(null);
     },
-    [meta, onComplete, onError, persistChallengeToken, persistExecutionId, t, vendor],
+    [executionIdStorageKey, meta, onComplete, onError, persistChallengeToken, persistExecutionId, t, vendor],
   );
 
   const startFlow = useCallback(
@@ -333,7 +334,7 @@ const DeviceGrant: FC<DeviceGrantProps> = ({
         } catch (resumeError) {
           if (resumeId && resumeError instanceof ThunderIDAPIError && resumeError.statusCode === 400) {
             persistExecutionId(null);
-            await persistChallengeToken(null);
+            await persistChallengeToken(null, resumeId);
             throw new ThunderIDRuntimeError(t('deviceGrant.errors.continue'), 'DEVICE_GRANT_ERROR', 'react');
           }
           throw resumeError;
@@ -447,8 +448,8 @@ const DeviceGrant: FC<DeviceGrantProps> = ({
     isInitialized: isInitialized && !sdkLoading && isStorageReady,
     isSubmitting: isLoading,
     onError: (callbackError: unknown) => {
+      void persistChallengeToken(null, executionId || sessionStorage.getItem(executionIdStorageKey));
       persistExecutionId(null);
-      void persistChallengeToken(null);
       handleError(toDeviceGrantError(callbackError, String(callbackError)));
     },
     onFlowChange: (response: EmbeddedDeviceGrantFlowResponse) => void applyResponse(response),

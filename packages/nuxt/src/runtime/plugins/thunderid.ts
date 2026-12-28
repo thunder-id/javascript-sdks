@@ -4,8 +4,11 @@
 import {
   deepMerge,
   getRedirectBasedSignUpUrl,
+  getStorageScope,
   getTokenPermissions,
   OrganizationUnitSwitchErrorCodes,
+  SessionStore,
+  StorageManager,
   ThunderIDAPIError,
 } from '@thunderid/browser';
 import {VendorConstants} from '@thunderid/node';
@@ -308,6 +311,16 @@ export default defineNuxtPlugin((nuxtApp: NuxtApp) => {
     nuxtApp.hook('app:mounted', (): void => projectState.restore());
   }
 
+  // Keeps what a flow needs after a redirect to an identity provider, such as its challenge token, for this tab.
+  // Browser only: the server renders for every user, so it has nowhere to keep one user's flow.
+  const storageManager: StorageManager<ThunderIDNuxtConfig> | undefined = import.meta.client
+    ? new StorageManager<ThunderIDNuxtConfig>(
+        getStorageScope(0, publicConfig.clientId, publicConfig.applicationId),
+        new SessionStore(),
+        vendor,
+      )
+    : undefined;
+
   // ── 4. Provide THUNDERID_KEY at the app level ────────────────────────────
   nuxtApp.vueApp.provide(THUNDERID_KEY, {
     afterSignInUrl: publicConfig.afterSignInUrl,
@@ -328,6 +341,8 @@ export default defineNuxtPlugin((nuxtApp: NuxtApp) => {
     getGrantedPermissions,
     getDecodedIdToken: noop,
     getIdToken: noop,
+    // The Vue context types it as always present; the components that read it accept its absence on the server.
+    getStorageManager: () => storageManager as StorageManager<ThunderIDNuxtConfig>,
     http: {
       // With `management` on, the management composables reach the management API through a server
       // route that adds the server-held access token.

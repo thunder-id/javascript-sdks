@@ -112,6 +112,22 @@ describe('StorageManager', () => {
     });
   });
 
+  describe('flow challenge token', () => {
+    it('keeps the token of each flow, and drops only the one that ends', async () => {
+      const store: MemoryStore = new MemoryStore();
+      const firstTab: StorageManager<unknown> = new StorageManager<unknown>('0', store);
+      const secondTab: StorageManager<unknown> = new StorageManager<unknown>('0', store);
+
+      await firstTab.setFlowChallengeToken('execution-a', 'challenge-a');
+      await secondTab.setFlowChallengeToken('execution-b', 'challenge-b');
+      expect(await firstTab.getFlowChallengeToken('execution-a')).toBe('challenge-a');
+
+      await secondTab.setFlowChallengeToken('execution-b', null);
+      expect(await secondTab.getFlowChallengeToken('execution-b')).toBeUndefined();
+      expect(await firstTab.getFlowChallengeToken('execution-a')).toBe('challenge-a');
+    });
+  });
+
   describe('flow sessions', () => {
     const first = {endsAt: 1700000600000, flowIdentifier: 'flow-a', sessionHandle: 'handle-1'};
     const second = {flowIdentifier: 'flow-a', sessionHandle: 'handle-2'};

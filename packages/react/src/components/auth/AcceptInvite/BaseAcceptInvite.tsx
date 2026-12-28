@@ -318,7 +318,7 @@ const BaseAcceptInvite: FC<BaseAcceptInviteProps> = ({
   const tokenValidationAttemptedRef: any = useRef(false);
 
   /**
-   * Restore any challenge token persisted before an OAuth redirect.
+   * Restore the challenge token this page's flow persisted before an OAuth redirect.
    * Waits for SDK initialization before reading from storage.
    */
   useEffect(() => {
@@ -327,9 +327,12 @@ const BaseAcceptInvite: FC<BaseAcceptInviteProps> = ({
     (async (): Promise<void> => {
       try {
         const storageManager: any = await getStorageManager();
-        const tempData: any = await storageManager?.getTemporaryData();
-        if (tempData?.challengeToken) {
-          challengeTokenRef.current = tempData.challengeToken as string;
+        const executionIdToRestore: string | null = executionId ?? sessionStorage.getItem(`${vendor}_execution_id`);
+        const storedToken: string | undefined = executionIdToRestore
+          ? await storageManager?.getFlowChallengeToken(executionIdToRestore)
+          : undefined;
+        if (storedToken) {
+          challengeTokenRef.current = storedToken;
         }
       } finally {
         setIsStorageReady(true);
@@ -338,18 +341,17 @@ const BaseAcceptInvite: FC<BaseAcceptInviteProps> = ({
   }, [isInitialized]);
 
   /**
-   * Updates challengeTokenRef immediately (stale-closure safe) and persists via
-   * the provider's StorageManager so the token survives OAuth redirects.
+   * Updates challengeTokenRef immediately (stale-closure safe) and persists the token
+   * for its flow via the provider's StorageManager, so it survives OAuth redirects.
    */
-  const setChallengeToken = async (challengeToken: string | null): Promise<void> => {
+  const setChallengeToken = async (
+    challengeToken: string | null,
+    flowExecutionId: string | null | undefined,
+  ): Promise<void> => {
     challengeTokenRef.current = challengeToken;
     const storageManager: any = await getStorageManager();
-    if (storageManager) {
-      if (challengeToken) {
-        await storageManager.setTemporaryDataParameter('challengeToken', challengeToken);
-      } else {
-        await storageManager.removeTemporaryDataParameter('challengeToken');
-      }
+    if (storageManager && flowExecutionId) {
+      await storageManager.setFlowChallengeToken(flowExecutionId, challengeToken);
     }
   };
 
@@ -451,7 +453,7 @@ const BaseAcceptInvite: FC<BaseAcceptInviteProps> = ({
         ...(challengeTokenRef.current ? {challengeToken: challengeTokenRef.current} : {}),
       });
       const response: any = normalizeFlowResponseLocal(rawResponse);
-      await setChallengeToken(response.challengeToken ?? null);
+      await setChallengeToken(response.challengeToken ?? null, response.executionId ?? payload.executionId);
       return response;
     },
     tokenValidationAttemptedRef,
@@ -625,7 +627,7 @@ const BaseAcceptInvite: FC<BaseAcceptInviteProps> = ({
         const response: any = normalizeFlowResponseLocal(rawResponse);
         onFlowChange?.(response);
 
-        await setChallengeToken(response.challengeToken ?? null);
+        await setChallengeToken(response.challengeToken ?? null, response.executionId ?? currentFlow.executionId);
 
         // Handle OAuth redirect response
         if (response.type === 'REDIRECTION') {
@@ -742,7 +744,7 @@ const BaseAcceptInvite: FC<BaseAcceptInviteProps> = ({
         const response: any = normalizeFlowResponseLocal(rawResponse);
         onFlowChange?.(response);
 
-        await setChallengeToken(response.challengeToken ?? null);
+        await setChallengeToken(response.challengeToken ?? null, response.executionId ?? executionId);
 
         // Check for error (invalid token)
         if (response.flowStatus === 'ERROR') {

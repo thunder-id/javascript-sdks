@@ -21,10 +21,22 @@ class StorageManager<T> {
 
   protected vendor: string;
 
-  public constructor(instanceID: string, store: Storage, vendor: string = VendorConstants.VENDOR_PREFIX) {
+  protected flowScope: string;
+
+  /**
+   * @param flowScope - The storage scope of what a flow keeps under its execution. Set when `instanceID` names an
+   *   application that a later page load, such as the return from an identity provider, may not name.
+   */
+  public constructor(
+    instanceID: string,
+    store: Storage,
+    vendor: string = VendorConstants.VENDOR_PREFIX,
+    flowScope: string = instanceID,
+  ) {
     this.id = instanceID;
     this.store = store;
     this.vendor = vendor;
+    this.flowScope = flowScope;
   }
 
   protected async setDataInBulk(key: string, data: PartialData<T>): Promise<void> {
@@ -364,15 +376,54 @@ class StorageManager<T> {
    * magic link opened in a new tab carries only the execution, and finds its `authId` here.
    */
   public async getFlowAuthId(executionId: string): Promise<string | undefined> {
-    return (await this.getSessionStateDataParameter(StorageManager.flowAuthIdKey(executionId))) as string | undefined;
+    return (await this.flowStorage().getSessionStateDataParameter(StorageManager.flowAuthIdKey(executionId))) as
+      | string
+      | undefined;
   }
 
   public async setFlowAuthId(executionId: string, authId: string): Promise<void> {
-    await this.setSessionStateDataParameter(StorageManager.flowAuthIdKey(executionId), authId);
+    await this.flowStorage().setSessionStateDataParameter(StorageManager.flowAuthIdKey(executionId), authId);
   }
 
   public async removeFlowAuthId(executionId: string): Promise<void> {
-    await this.removeSessionStateDataParameter(StorageManager.flowAuthIdKey(executionId));
+    await this.flowStorage().removeSessionStateDataParameter(StorageManager.flowAuthIdKey(executionId));
+  }
+
+  /**
+   * The challenge token of a flow's latest step, kept per execution so that the page the flow returns to finds
+   * its own, whatever other flows of the same store did meanwhile.
+   */
+  public async getFlowChallengeToken(executionId: string): Promise<string | undefined> {
+    const token: TemporaryStoreValue = await this.flowStorage().getTemporaryDataParameter(
+      StorageManager.flowChallengeTokenKey,
+      StorageManager.flowChallengeTokenEntry(executionId),
+    );
+
+    return typeof token === 'string' && token ? token : undefined;
+  }
+
+  /**
+   * @param challengeToken - The token of the flow's latest step. A step without one, or the end of the flow, drops
+   *   the token of the step before.
+   */
+  public async setFlowChallengeToken(executionId: string, challengeToken?: string | null): Promise<void> {
+    const entry: string = StorageManager.flowChallengeTokenEntry(executionId);
+
+    if (challengeToken) {
+      await this.flowStorage().setTemporaryDataParameter(StorageManager.flowChallengeTokenKey, challengeToken, entry);
+    } else {
+      await this.flowStorage().removeTemporaryData(entry);
+    }
+  }
+
+  private static readonly flowChallengeTokenKey: string = 'challengeToken';
+
+  private static flowChallengeTokenEntry(executionId: string): string {
+    return `challenge-${executionId}`;
+  }
+
+  private flowStorage(): StorageManager<T> {
+    return this.flowScope === this.id ? this : new StorageManager<T>(this.flowScope, this.store, this.vendor);
   }
 
   private static flowAuthIdKey(executionId: string): string {
@@ -386,7 +437,7 @@ class StorageManager<T> {
   public async getFlowSessions(flowKey: string): Promise<HeldFlowSession[]> {
     const held: TemporaryStoreValue = await this.getTemporaryDataParameter(
       StorageManager.flowSessionsKey,
-      StorageManager.flowScope(flowKey),
+      StorageManager.flowSessionsEntry(flowKey),
     );
 
     return typeof held === 'string' ? (JSON.parse(held) as HeldFlowSession[]) : [];
@@ -396,17 +447,17 @@ class StorageManager<T> {
     await this.setTemporaryDataParameter(
       StorageManager.flowSessionsKey,
       JSON.stringify(sessions),
-      StorageManager.flowScope(flowKey),
+      StorageManager.flowSessionsEntry(flowKey),
     );
   }
 
   public async removeFlowSessions(flowKey: string): Promise<void> {
-    await this.removeTemporaryData(StorageManager.flowScope(flowKey));
+    await this.removeTemporaryData(StorageManager.flowSessionsEntry(flowKey));
   }
 
   private static readonly flowSessionsKey: string = 'flowSessions';
 
-  private static flowScope(flowKey: string): string {
+  private static flowSessionsEntry(flowKey: string): string {
     return `flow-${flowKey}`;
   }
 

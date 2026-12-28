@@ -138,6 +138,61 @@ describe('ThunderIDJavaScriptClient', () => {
       expect(config['tokenValidation'].idToken.validateIssuer).toBe(true);
     });
 
+    describe('with an application that a later page load does not name', () => {
+      const load = async (config: Record<string, unknown> = {}): Promise<StorageManager<unknown>> => {
+        const client = new ThunderIDJavaScriptClient(store, {} as any);
+        await client.initialize({baseUrl: 'https://example.com', ...config} as any);
+
+        return (client as any).storageManager;
+      };
+
+      it('should find what a flow stored', async () => {
+        const first = await load({applicationId: 'app-1'});
+        await first.setFlowChallengeToken('exec-1', 'challenge-1');
+        await first.setFlowAuthId('exec-1', 'auth-1');
+
+        const second = await load();
+
+        expect(await second.getFlowChallengeToken('exec-1')).toBe('challenge-1');
+        expect(await second.getFlowAuthId('exec-1')).toBe('auth-1');
+      });
+
+      it('should not see or remove the session of the application', async () => {
+        const first = await load({applicationId: 'app-1'});
+        await first.setSessionData({access_token: 'token-1'} as SessionData);
+
+        const second = await load();
+
+        expect((await second.getConfigData())['applicationId']).toBeUndefined();
+        expect(await second.getSessionData()).toBeNull();
+        await second.removeSessionData();
+        expect((await first.getSessionData()).access_token).toBe('token-1');
+      });
+
+      it('should keep the flows of two applications apart', async () => {
+        await (await load({applicationId: 'app-1'})).setFlowChallengeToken('exec-1', 'challenge-1');
+        await (await load({applicationId: 'app-2'})).setFlowChallengeToken('exec-2', 'challenge-2');
+
+        expect(await (await load()).getFlowChallengeToken('exec-1')).toBe('challenge-1');
+        expect(await (await load()).getFlowChallengeToken('exec-2')).toBe('challenge-2');
+      });
+
+      it('should keep the application and the flows of a client with a client id to that client', async () => {
+        const first = await load({applicationId: 'app-1', clientId: 'test-client'});
+        await first.setFlowChallengeToken('exec-1', 'challenge-1');
+
+        const sameClient = await load({clientId: 'test-client'});
+        expect((await sameClient.getConfigData())['applicationId']).toBe('app-1');
+        expect(await sameClient.getFlowChallengeToken('exec-1')).toBe('challenge-1');
+
+        for (const config of [{}, {clientId: 'other-client'}]) {
+          const other = await load(config);
+          expect((await other.getConfigData())['applicationId']).toBeUndefined();
+          expect(await other.getFlowChallengeToken('exec-1')).toBeUndefined();
+        }
+      });
+    });
+
     it('should set explicit fields (applicationId, scope) at highest precedence', async () => {
       const client = new ThunderIDJavaScriptClient(store, {} as any);
 

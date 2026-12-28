@@ -24,9 +24,9 @@ vi.mock('@thunderid/browser', async (importOriginal) => ({
 vi.mock('../../../utils/oauth', () => ({initiateOAuthRedirect: vi.fn()}));
 
 const storageManager = {
-  getTemporaryData: () => Promise.resolve({challengeToken: 'challenge-restored'}),
-  removeTemporaryDataParameter: vi.fn(),
-  setTemporaryDataParameter: vi.fn(),
+  getFlowChallengeToken: (executionId: string) =>
+    Promise.resolve(executionId === 'execution-other' ? 'challenge-other' : 'challenge-restored'),
+  setFlowChallengeToken: vi.fn(),
 };
 
 const createThunderIDContext = () => ({
@@ -485,6 +485,7 @@ describe('DeviceGrant', () => {
       },
       sessionStore: storageManager,
     });
+    expect(storageManager.setFlowChallengeToken).toHaveBeenCalledWith('execution-callback', 'challenge-next');
     wrapper.unmount();
   });
 

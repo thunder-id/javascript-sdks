@@ -162,15 +162,15 @@ const DeviceGrant: Component = defineComponent({
       else sessionStorage.removeItem(executionIdStorageKey);
     };
 
-    const persistChallengeToken = async (token: string | null): Promise<void> => {
+    const persistChallengeToken = async (
+      token: string | null,
+      flowExecutionId: string | null | undefined,
+    ): Promise<void> => {
       challengeTokenRef.current = token ?? '';
       challengeToken.value = token ?? '';
       try {
         const storageManager = getStorageManager?.();
-        if (storageManager) {
-          if (token) await storageManager.setTemporaryDataParameter('challengeToken', token);
-          else await storageManager.removeTemporaryDataParameter('challengeToken');
-        }
+        if (storageManager && flowExecutionId) await storageManager.setFlowChallengeToken(flowExecutionId, token);
       } catch {
         // The in-memory value remains available for same-page continuation.
       }
@@ -186,10 +186,11 @@ const DeviceGrant: Component = defineComponent({
     };
 
     const applyResponse = async (response: EmbeddedDeviceGrantFlowResponse): Promise<void> => {
+      const flowExecutionId: string | null = response.executionId ?? sessionStorage.getItem(executionIdStorageKey);
       const redirectURL: unknown = response.data?.redirectURL ?? response.redirectUrl;
       if (response.type === EmbeddedSignInFlowType.Redirection && typeof redirectURL === 'string') {
         persistExecutionId(response.executionId ?? null);
-        await persistChallengeToken(response.challengeToken ?? null);
+        await persistChallengeToken(response.challengeToken ?? null, flowExecutionId);
         initiateOAuthRedirect(redirectURL, vendor);
         return;
       }
@@ -200,6 +201,7 @@ const DeviceGrant: Component = defineComponent({
       );
       await persistChallengeToken(
         response.flowStatus === EmbeddedSignInFlowStatus.Incomplete ? (response.challengeToken ?? null) : null,
+        flowExecutionId,
       );
       components.value = normalized.components ?? [];
       additionalData.value = normalized.additionalData ?? {};
@@ -249,7 +251,7 @@ const DeviceGrant: Component = defineComponent({
         } catch (resumeError: unknown) {
           if (resumeId && resumeError instanceof ThunderIDAPIError && resumeError.statusCode === 400) {
             persistExecutionId(null);
-            await persistChallengeToken(null);
+            await persistChallengeToken(null, resumeId);
             throw new ThunderIDRuntimeError(t('deviceGrant.errors.continue'), 'DEVICE_GRANT_ERROR', 'vue');
           }
           throw resumeError;
@@ -347,9 +349,11 @@ const DeviceGrant: Component = defineComponent({
       async ([ready, loading]: readonly [boolean, boolean]) => {
         if (!ready || loading || isStorageReady.value) return;
         try {
-          const temporaryData = await getStorageManager?.()?.getTemporaryData();
-          const storedChallengeToken = temporaryData?.['challengeToken'];
-          if (typeof storedChallengeToken === 'string') {
+          const storedExecutionId: string | null = sessionStorage.getItem(executionIdStorageKey);
+          const storedChallengeToken: string | undefined = storedExecutionId
+            ? await getStorageManager?.()?.getFlowChallengeToken(storedExecutionId)
+            : undefined;
+          if (storedChallengeToken) {
             challengeTokenRef.current = storedChallengeToken;
             challengeToken.value = storedChallengeToken;
           }
@@ -368,8 +372,8 @@ const DeviceGrant: Component = defineComponent({
       isInitialized: callbackReady,
       isSubmitting: isLoading,
       onError: (cause: unknown) => {
+        void persistChallengeToken(null, executionId.value || sessionStorage.getItem(executionIdStorageKey));
         persistExecutionId(null);
-        void persistChallengeToken(null);
         handleError(toDeviceGrantError(cause, String(cause)));
       },
       onFlowChange: (response: EmbeddedDeviceGrantFlowResponse) => void applyResponse(response),

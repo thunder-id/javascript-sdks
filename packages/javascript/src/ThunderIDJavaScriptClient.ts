@@ -170,7 +170,10 @@ class ThunderIDJavaScriptClient<T = Config> implements ThunderIDClient<T> {
     const storageKey: string = getStorageScope(this.instanceIdValue, clientId, (fullConfig as any).applicationId);
     const vendor = (fullConfig as any).vendor ?? VendorConstants.VENDOR_PREFIX;
 
-    this.storageManager = new StorageManager<T>(storageKey, store, vendor);
+    // A page load that continues a flow, such as the return from a federated sign-in, may not name the application.
+    const flowStorageKey: string = getStorageScope(this.instanceIdValue, clientId);
+
+    this.storageManager = new StorageManager<T>(storageKey, store, vendor, flowStorageKey);
     this.cryptoHelper = new IsomorphicCrypto(this.cryptoUtils);
     this.authHelper = new AuthenticationHelper(this.storageManager, this.cryptoHelper);
     this.configProvider = async (): Promise<AuthClientConfig<T>> => this.storageManager.getConfigData();
