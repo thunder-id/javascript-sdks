@@ -1,6 +1,6 @@
 {
   "name": "@thunderid/tanstack-router",
-  "version": "1.30.4",
+  "version": "1.30.5",
   "description": "TanStack Router integration for ThunderID",
   "keywords": [
     "thunderid",

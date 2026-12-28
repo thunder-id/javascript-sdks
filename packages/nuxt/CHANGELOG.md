@@ -1,3 +1,12 @@
+## 1.33.0
+
+### 🚀 Features
+
+- Add ThunderID DevTools, a development-only panel for configuring the SDK from the running app by @brionmario in
+  https://github.com/thunder-id/javascript-sdks/pull/226
+
+**Full Changelog**: https://github.com/thunder-id/javascript-sdks/compare/nuxt/v1.32.1...nuxt/v1.33.0
+
 ## 1.32.1
 
 ### ✨ Improvements
