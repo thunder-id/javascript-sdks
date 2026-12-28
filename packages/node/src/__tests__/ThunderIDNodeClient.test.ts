@@ -36,6 +36,7 @@ describe('ThunderIDNodeClient', () => {
         headers: {
           Authorization: 'Bearer test-access-token',
         },
+        redirect: 'manual',
         payload,
         url: undefined,
       });
@@ -60,6 +61,7 @@ describe('ThunderIDNodeClient', () => {
       expect(thunderJS.executeEmbeddedSelfFlow).toHaveBeenCalledWith({
         baseUrl: 'https://auth.example.com',
         headers: {Authorization: 'Bearer test-access-token'},
+        redirect: 'manual',
         payload,
         url: 'https://rs.example.com/flow/execute',
       });
@@ -86,6 +88,7 @@ describe('ThunderIDNodeClient', () => {
         headers: {
           Authorization: 'Bearer test-access-token',
         },
+        redirect: 'manual',
         limit: 30,
         offset: 60,
         url: undefined,
@@ -124,6 +127,7 @@ describe('ThunderIDNodeClient', () => {
         baseUrl: 'https://auth.example.com',
         flowType: 'AUTHENTICATION',
         headers: {Authorization: 'Bearer test-access-token'},
+        redirect: 'manual',
         limit: 30,
         offset: 60,
         url: undefined,
@@ -160,6 +164,7 @@ describe('ThunderIDNodeClient', () => {
       expect(thunderJS.getUserTypes).toHaveBeenLastCalledWith({
         baseUrl: 'https://auth.example.com',
         headers: {Authorization: 'Bearer test-access-token'},
+        redirect: 'manual',
         limit: 30,
         offset: 30,
         url: undefined,

@@ -48,6 +48,7 @@ const getAccessibleOrganizationUnitsAction = async ({
     const data: AccessibleOrganizationUnitList = await getAccessibleOrganizationUnits({
       baseUrl: config.baseUrl,
       headers: {Authorization: `Bearer ${accessToken}`},
+      redirect: 'manual',
       limit,
       offset,
       scope: scope === 'siblings' ? 'siblings' : undefined,

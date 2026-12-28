@@ -72,6 +72,8 @@ const handleFlow = (): express.RequestHandler => {
         baseUrl: baseUrl,
         flowSecret: config?.flowSecret ?? process.env['THUNDERID_FLOW_SECRET'],
         payload,
+        // The request carries the Flow Secret or the assertion, so it is not sent on to another host.
+        redirect: 'manual',
         sessionStore: client.flowSessionStore,
         url: resolveResourceEndpoint('flowExecute', config),
       });

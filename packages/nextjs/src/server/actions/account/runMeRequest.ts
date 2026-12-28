@@ -21,6 +21,7 @@ export type MeActionResult<T> =
 export interface MeRequestConfig {
   baseUrl: string | undefined;
   headers: Record<string, string>;
+  redirect: 'manual';
   url: string | undefined;
 }
 
@@ -53,6 +54,7 @@ const runMeRequest = async <T>(
     const data: T = await request({
       baseUrl: config.baseUrl,
       headers: {Authorization: `Bearer ${accessToken}`},
+      redirect: 'manual',
       url: resolveResourceEndpoint(endpoint, config),
     });
 

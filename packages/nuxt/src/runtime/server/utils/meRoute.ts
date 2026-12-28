@@ -13,6 +13,7 @@ import {useRuntimeConfig} from '#imports';
 export interface MeRequestConfig {
   baseUrl: string | undefined;
   headers: Record<string, string>;
+  redirect: 'manual';
   url: string | undefined;
 }
 

@@ -171,6 +171,9 @@ describe('handleFlow', () => {
       vi.fn(),
     );
 
+    // Neither the flow steps nor the callback, which carries the assertion, follow a redirect.
+    fetchMock.mock.calls.forEach(([, init]) => expect((init as RequestInit).redirect).toBe('manual'));
+
     const [, callback] = fetchMock.mock.calls[2] as [string, RequestInit];
     expect(JSON.parse(callback.body as string)).toEqual({
       assertion: 'signed-assertion',

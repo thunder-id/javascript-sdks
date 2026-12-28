@@ -20,6 +20,7 @@ const postAuthCallback = async (
   baseUrl: string | undefined,
   body: Record<string, unknown>,
   headers: HeadersInit | undefined,
+  redirect?: RequestRedirect,
 ): Promise<Record<string, unknown>> => {
   const oauth2Response: Response = await fetch(`${baseUrl}/oauth2/auth/callback`, {
     body: JSON.stringify(body),
@@ -30,6 +31,7 @@ const postAuthCallback = async (
       ...headers,
     } as HeadersInit,
     method: 'POST',
+    ...(redirect ? {redirect} : {}),
   });
 
   if (!oauth2Response.ok) {
@@ -59,6 +61,7 @@ const relayFailure = async (
   sessionStore: FlowSessionStore,
   headers?: HeadersInit,
   flowResponse?: EmbeddedSignInFlowResponse,
+  redirect?: RequestRedirect,
 ): Promise<EmbeddedSignInFlowResponse> => {
   // A failed sign-in issues no code, so the sessions it collected are not posted.
   await takeFlowSessions(sessionStore, authId);
@@ -67,6 +70,7 @@ const relayFailure = async (
     baseUrl,
     {assertion: errorAssertion, authId},
     headers,
+    redirect,
   );
 
   return {
@@ -157,7 +161,15 @@ const executeEmbeddedSignInFlow = async ({
     const errorAssertion: string | undefined = readErrorAssertion(errorText);
 
     if (authId && errorAssertion) {
-      return await relayFailure(baseUrl, authId, errorAssertion, sessionStore, requestConfig.headers);
+      return await relayFailure(
+        baseUrl,
+        authId,
+        errorAssertion,
+        sessionStore,
+        requestConfig.headers,
+        undefined,
+        requestConfig.redirect,
+      );
     }
 
     throw new ThunderIDAPIError(
@@ -187,6 +199,7 @@ const executeEmbeddedSignInFlow = async ({
         baseUrl,
         {assertion: flowResponse.assertion, authId, ...(sessionData.length > 0 ? {sessionData} : {})},
         requestConfig.headers,
+        requestConfig.redirect,
       );
 
       return {
@@ -217,6 +230,7 @@ const executeEmbeddedSignInFlow = async ({
       sessionStore,
       requestConfig.headers,
       flowResponse,
+      requestConfig.redirect,
     );
   }
 

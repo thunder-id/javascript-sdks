@@ -358,6 +358,7 @@ class ThunderIDJavaScriptClient<T = Config> implements ThunderIDClient<T> {
           credentials: configData.sendCookiesInRequests ? 'include' : 'same-origin',
           headers,
           method: 'POST',
+          redirect: 'manual',
         },
       );
     } catch (error) {
@@ -565,6 +566,7 @@ class ThunderIDJavaScriptClient<T = Config> implements ThunderIDClient<T> {
       credentials: configData.sendCookiesInRequests ? 'include' : 'same-origin',
       headers: new Headers(requestHeaders),
       method: 'POST',
+      redirect: 'manual',
     };
 
     let response: Response;
@@ -935,6 +937,7 @@ class ThunderIDJavaScriptClient<T = Config> implements ThunderIDClient<T> {
         credentials: configData.sendCookiesInRequests ? 'include' : 'same-origin',
         headers,
         method: 'POST',
+        redirect: 'manual',
       });
     } catch (error: unknown) {
       throw new ThunderIDAuthException(
@@ -1068,6 +1071,7 @@ class ThunderIDJavaScriptClient<T = Config> implements ThunderIDClient<T> {
         credentials: configData.sendCookiesInRequests ? 'include' : 'same-origin',
         headers: tokenRequestHeaders,
         method: 'POST',
+        redirect: 'manual',
       });
     } catch (error: any) {
       throw new ThunderIDAuthException(
@@ -1234,6 +1238,7 @@ class ThunderIDJavaScriptClient<T = Config> implements ThunderIDClient<T> {
         credentials: configData.sendCookiesInRequests ? 'include' : 'same-origin',
         headers: {Accept: 'application/json', 'Content-Type': 'application/x-www-form-urlencoded'},
         method: 'POST',
+        redirect: 'manual',
       });
     } catch (error: any) {
       throw new ThunderIDAuthException(
@@ -1325,6 +1330,7 @@ class ThunderIDJavaScriptClient<T = Config> implements ThunderIDClient<T> {
         body,
         headers: tokenRequestHeaders,
         method: 'POST',
+        redirect: 'manual',
       });
     } catch (error: any) {
       throw new ThunderIDAuthException(
@@ -1395,6 +1401,7 @@ class ThunderIDJavaScriptClient<T = Config> implements ThunderIDClient<T> {
         credentials: configData.sendCookiesInRequests ? 'include' : 'same-origin',
         headers: {Accept: 'application/json', 'Content-Type': 'application/x-www-form-urlencoded'},
         method: 'POST',
+        redirect: 'manual',
         signal: AbortSignal.timeout(REVOKE_ACCESS_TOKEN_REQUEST_TIMEOUT_MS),
       });
     } catch (error: any) {
@@ -1509,6 +1516,7 @@ class ThunderIDJavaScriptClient<T = Config> implements ThunderIDClient<T> {
         credentials: configData.sendCookiesInRequests ? 'include' : 'same-origin',
         headers,
         method: 'POST',
+        redirect: 'manual',
       });
     } catch (error: any) {
       throw new ThunderIDAPIError(
@@ -1622,6 +1630,7 @@ class ThunderIDJavaScriptClient<T = Config> implements ThunderIDClient<T> {
           credentials: configData.sendCookiesInRequests ? 'include' : 'same-origin',
           headers: buildHeaders(),
           method: 'POST',
+          redirect: 'manual',
           signal: options?.signal,
         });
       } catch (error: any) {
@@ -1741,7 +1750,7 @@ class ThunderIDJavaScriptClient<T = Config> implements ThunderIDClient<T> {
     let response: Response;
 
     try {
-      response = await fetch(endpoint, {body, headers, method: 'POST'});
+      response = await fetch(endpoint, {body, headers, method: 'POST', redirect: 'manual'});
     } catch (error: unknown) {
       throw new ThunderIDAPIError(
         error instanceof Error ? error.message : 'The request to the device authorization endpoint failed.',
@@ -1854,7 +1863,13 @@ class ThunderIDJavaScriptClient<T = Config> implements ThunderIDClient<T> {
       let pollResponse: Response;
 
       try {
-        pollResponse = await fetch(tokenEndpoint, {body, headers, method: 'POST', signal: options?.signal});
+        pollResponse = await fetch(tokenEndpoint, {
+          body,
+          headers,
+          method: 'POST',
+          redirect: 'manual',
+          signal: options?.signal,
+        });
       } catch (error: unknown) {
         if (error instanceof Error && error.name === 'AbortError') {
           throw cancelled();
@@ -1953,7 +1968,7 @@ class ThunderIDJavaScriptClient<T = Config> implements ThunderIDClient<T> {
     let response: Response;
 
     try {
-      response = await fetch(endpoint, {body, headers, method: 'POST'});
+      response = await fetch(endpoint, {body, headers, method: 'POST', redirect: 'manual'});
     } catch (error: unknown) {
       throw new ThunderIDAPIError(
         `Network or parsing error: ${error instanceof Error ? error.message : 'Unknown error'}`,

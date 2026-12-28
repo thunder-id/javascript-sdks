@@ -143,6 +143,7 @@ class ThunderIDNextClient<T extends ThunderIDNextConfig = ThunderIDNextConfig> e
         headers: {
           Authorization: `Bearer ${await this.getAccessToken(userId)}`,
         },
+        redirect: 'manual',
       });
 
       return profile;
@@ -164,6 +165,7 @@ class ThunderIDNextClient<T extends ThunderIDNextConfig = ThunderIDNextConfig> e
         headers: {
           Authorization: `Bearer ${await this.getAccessToken(userId)}`,
         },
+        redirect: 'manual',
       });
 
       return {
@@ -201,6 +203,7 @@ class ThunderIDNextClient<T extends ThunderIDNextConfig = ThunderIDNextConfig> e
         headers: {
           Authorization: `Bearer ${await this.getAccessToken(userId)}`,
         },
+        redirect: 'manual',
       });
     } catch {
       return null;
@@ -220,6 +223,7 @@ class ThunderIDNextClient<T extends ThunderIDNextConfig = ThunderIDNextConfig> e
         headers: {
           Authorization: `Bearer ${await this.getAccessToken(userId)}`,
         },
+        redirect: 'manual',
         payload: payload?.payload ?? payload,
       });
     } catch (error) {
@@ -259,6 +263,7 @@ class ThunderIDNextClient<T extends ThunderIDNextConfig = ThunderIDNextConfig> e
       headers: {
         Authorization: `Bearer ${await this.getAccessToken(userId)}`,
       },
+      redirect: 'manual',
       payload,
     });
   }
@@ -356,7 +361,6 @@ class ThunderIDNextClient<T extends ThunderIDNextConfig = ThunderIDNextConfig> e
 
   override async signIn(...args: any[]): Promise<any> {
     const arg1: any = args[0];
-    const arg2: any = args[1];
     const arg3: any = args[2];
     const arg4: any = args[3];
 
@@ -374,11 +378,15 @@ class ThunderIDNextClient<T extends ThunderIDNextConfig = ThunderIDNextConfig> e
       // `flowSecret` lives on `ThunderIDNodeConfig`, which the generic base config does not expose.
       const configData: ThunderIDNextConfig = (await this.getStorageManager().getConfigData()) as ThunderIDNextConfig;
 
+      // The flow endpoint and the Flow Secret come only from the configuration. A per-call override would let an
+      // app that forwards browser input here send the secret to a host the caller picks. A redirect is not
+      // followed for the same reason.
       return executeEmbeddedSignInFlow({
         baseUrl: configData?.baseUrl,
-        flowSecret: arg2?.flowSecret ?? configData?.flowSecret,
+        flowSecret: configData?.flowSecret,
         payload: arg1,
-        url: resolveResourceEndpoint('flowExecute', configData, arg2?.url),
+        redirect: 'manual',
+        url: resolveResourceEndpoint('flowExecute', configData),
       }) as unknown as Promise<EmbeddedSignInFlowResponse>;
     }
 
