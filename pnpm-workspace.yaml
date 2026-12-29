@@ -48,8 +48,9 @@ overrides:
   # (2026-09-11), where `maxTotalMergeKeys` fails to bound CPU use for empty merge sources, which
   # the previous 4.3.1 pin did not cover. Transitive via the root `eslint` > `@eslint/eslintrc` >
   # `js-yaml`. `@eslint/eslintrc`@latest already declares `js-yaml: ^4.3.0`, which permits 4.3.2 —
-  # this pin can likely be removed once its lockfile entry is refreshed.
-  js-yaml: 4.3.2
+  # this pin can likely be removed once its lockfile entry is refreshed. Raised from 4.3.2 to 4.3.3
+  # on 2026-12-31 for GHSA-2xrw-5p2q-h55j (uncontrolled resource consumption, needs >=4.3.3).
+  js-yaml: 4.3.3
   # JUSTIFICATION: Fixes GHSA-28wg-ghj8-5hjv / GHSA-2v37-7h3g-55p8 — nanoid can loop indefinitely
   # given a negative or zero size. Two major lines are pulled in: v3 transitively via
   # packages/nextjs's `next` > `postcss` > `nanoid` (next still pins `postcss@8.4.31`, which pulls
@@ -63,8 +64,11 @@ overrides:
   # bypass in `verifyCertificateChain()`), all patched in node-forge >=1.4.1. Transitive via
   # packages/nuxt's `nuxt` / `@nuxt/module-builder` > `@nuxt/cli` / `nitropack` > `listhen` >
   # `node-forge`. Added 2026-11-03. `listhen`@latest already declares `node-forge: ^1.4.0`, so this
-  # pin can be removed once its lockfile entry resolves >=1.4.1 without the override.
-  node-forge: 1.4.2
+  # pin can be removed once its lockfile entry resolves >=1.5.0 without the override. Raised from
+  # 1.4.2 to 1.5.0 on 2026-12-29 for GHSA-q5xr-2c22-5qfr (a certificate can be changed without
+  # invalidating its signature, needs >=1.4.6) and GHSA-9qhm-wq3j-j774 (host name check ignores
+  # subjectAltName, affects >=1.4.3 <1.5.0).
+  node-forge: 1.5.0
   # JUSTIFICATION: Fixes GHSA-wp8c-jm64-5g84 (2026-12-28), high: denial of service through incorrect
   # low-surrogate pairing; parse5 needs >=8.1.1. Transitive via the test tooling (`vitest` > `jsdom` >
   # `parse5`). jsdom's range already permits 8.1.1, so drop the pin once a fresh lockfile resolves it
@@ -117,8 +121,10 @@ overrides:
   # in 8.x (GHSA-7c32-79xj-j3jp needs >=8.0.2, GHSA-ph3c-p786-j4rp >=7.5.24). tar 8 needs Node >=22
   # and keeps its CommonJS build, so `@mapbox/node-pre-gyp`'s `require('tar')` still loads it.
   # `@mapbox/node-pre-gyp`@latest (2.0.3) still declares `tar: ^7.4.0`, so drop this pin once it
-  # moves to tar 8.
-  tar: 8.0.5
+  # moves to tar 8. Raised from 8.0.5 to 8.1.12 on 2026-12-31 for GHSA-q6pp-gp3x-fc7h (small entries
+  # expose other process memory, needs >=8.1.4) and GHSA-qxp6-2fh7-hvwj (a gzip stream that fails
+  # partway exits the process, needs >=8.1.5).
+  tar: 8.1.12
   # JUSTIFICATION: Fixes GHSA-587h-7wmj-h5pm (2026-10-21), where launch-editor's `fs.existsSync()`
   # existence check can be bypassed on Windows; the 8.x line needs >=8.2.4. Transitive via the
   # vite 8 that pnpm auto-installs for `vitest`'s peer range (`@thunderid/eslint-plugin` >
@@ -135,8 +141,10 @@ overrides:
   # the test tooling (`@thunderid/eslint-plugin` > `@vitest/eslint-plugin` > `vitest` > `jsdom` and
   # `@vitest/browser` > `ws`). Their ranges (`^8.18.3`, `^8.19.0`) already permit 8.23.1, but
   # `pnpm update ws --depth Infinity` leaves the chains under `@thunderid/eslint-plugin` at the
-  # locked 8.21.3. Drop the pin once a fresh lockfile resolves ws at >=8.23.0 on its own.
-  ws@8: 8.23.1
+  # locked 8.21.3. Drop the pin once a fresh lockfile resolves ws at >=8.23.4 on its own. Raised from
+  # 8.23.1 to 8.23.4 on 2026-12-31 for four DoS advisories: GHSA-rx28-c24h-x234 and
+  # GHSA-w7p6-25gg-jppr (need >=8.23.2), GHSA-8862-65x6-997w and GHSA-25qv-j4h4-x525 (need >=8.23.4).
+  ws@8: 8.23.4
 
 auditConfig:
   ignoreGhsas:
