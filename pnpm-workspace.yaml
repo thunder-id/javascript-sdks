@@ -57,7 +57,9 @@ overrides:
   # the previous 4.3.1 pin did not cover. Transitive via the root `eslint` > `@eslint/eslintrc` >
   # `js-yaml`. `@eslint/eslintrc`@latest already declares `js-yaml: ^4.3.0`, which permits 4.3.2 —
   # this pin can likely be removed once its lockfile entry is refreshed.
-  js-yaml: 4.3.2
+  # Raised from 4.3.2 to 4.3.3 on 2026-12-31 for GHSA-2xrw-5p2q-h55j (uncontrolled resource
+  # consumption).
+  js-yaml: 4.3.3
   # JUSTIFICATION: Fixes GHSA-28wg-ghj8-5hjv / GHSA-2v37-7h3g-55p8 — nanoid can loop indefinitely
   # given a negative or zero size. Two major lines are pulled in: v3 transitively via
   # packages/nextjs's `next` > `postcss` > `nanoid` (next still pins `postcss@8.4.31`, which pulls
@@ -70,8 +72,10 @@ overrides:
   # GHSA-6qrw-m8cv-hcxf, GHSA-rhr8-3pm8-cq29), all patched in node-forge >=1.4.1. Transitive via
   # packages/nuxt's `@nuxt/module-builder` > `@nuxt/cli` > `listhen` > `node-forge`, which only
   # makes keys and self-signed certificates for the local HTTPS dev server. Backported from main
-  # on 2026-12-18.
-  node-forge: 1.4.2
+  # on 2026-12-18. Raised from 1.4.2 to 1.5.0 on 2026-12-29 for GHSA-q5xr-2c22-5qfr (a certificate
+  # can be changed without invalidating its signature, needs >=1.4.6) and GHSA-9qhm-wq3j-j774 (host
+  # name check ignores subjectAltName, affects >=1.4.3 <1.5.0).
+  node-forge: 1.5.0
   # JUSTIFICATION: Fixes GHSA-qx2v-qp2m-jg93 (XSS via unescaped `</style>` in stringify output),
   # GHSA-6g55-p6wh-862q / GHSA-r28c-9q8g-f849 / GHSA-fxqj-rqcc-2cmp (arbitrary file read via
   # attacker-controlled `sourceMappingURL`). Transitive via packages/nextjs and
@@ -119,7 +123,10 @@ overrides:
   # GHSA-ph3c-p786-j4rp >=7.5.24). tar 8 needs Node >=22 and keeps its CommonJS build, so
   # `@mapbox/node-pre-gyp`'s `require('tar')` still loads it. Drop the pin once
   # `@mapbox/node-pre-gyp` moves to tar 8.
-  tar: 8.0.5
+  # Raised from 8.0.5 to 8.1.12 on 2026-12-31 for GHSA-q6pp-gp3x-fc7h (small entries expose other
+  # process memory, needs >=8.1.4) and GHSA-qxp6-2fh7-hvwj (a gzip stream that fails partway exits
+  # the process, needs >=8.1.5).
+  tar: 8.1.12
   # JUSTIFICATION: Fixes GHSA-587h-7wmj-h5pm (2026-10-21), where launch-editor's `fs.existsSync()`
   # existence check can be bypassed on Windows; it needs launch-editor >=2.14.2 and vite >=6.4.4 /
   # >=7.3.7 / >=8.2.4. Transitive via packages/nuxt's `@nuxt/devtools` > `launch-editor`, the
@@ -135,7 +142,20 @@ overrides:
   # JUSTIFICATION: Fixes GHSA-37g9-w4hg-h9qr, high; ws needs >=8.23.0. Transitive via the test
   # tooling (`@thunderid/eslint-plugin` > `@vitest/eslint-plugin` > `vitest` > `jsdom` and
   # `@vitest/browser` > `ws`). Backported from main on 2026-12-18.
-  ws@8: 8.23.1
+  # Raised from 8.23.1 to 8.23.4 on 2026-12-31 for four DoS advisories: GHSA-rx28-c24h-x234 and
+  # GHSA-w7p6-25gg-jppr (need >=8.23.2), GHSA-8862-65x6-997w and GHSA-25qv-j4h4-x525 (need >=8.23.4).
+  ws@8: 8.23.4
+  # JUSTIFICATION: Fixes GHSA-42h4-gpjh-8xhf / GHSA-67qx-9g9r-35qr (domutils), excessive CPU and
+  # memory use in `removeSubsets()` and `getFeed()`; needs >=4.1.0. Transitive via packages/nuxt's build
+  # tooling (`cssnano` > `cssnano-preset-default` > `postcss-svgo` > `svgo` > `css-select` >
+  # `domutils`). `svgo`@latest (4.1.0) still declares `css-select: ^6.0.0`, so no in-range update
+  # reaches the fix. domutils 4 is ESM only, which svgo loads fine. Backported from main on
+  # 2026-12-29. Drop the pin once svgo moves to css-select 7.
+  domutils: 4.1.2
+  # JUSTIFICATION: Fixes GHSA-wp8c-jm64-5g84 (parse5), a DoS through incorrect low-surrogate pairing;
+  # needs >=8.1.1. Transitive via the test tooling (`vitest` > `jsdom` > `parse5`), whose `^8.0.0`
+  # range already permits it. Backported from main on 2026-12-29.
+  parse5@8: 8.1.1
   # The pins below backport fixes that main picked up through lockfile refreshes or head-dependency
   # bumps. On this 1.0.x maintenance branch they are pinned instead, so the lockfile doesn't drift
   # and the SDKs' own dependency ranges stay as released. None of them affects what the published
@@ -145,7 +165,9 @@ overrides:
   # need >=1.7.7. A devDependency of packages/better-auth and samples/integrations/better-auth; the
   # SDK's `better-auth: >=1.7.0` peer range already allows the patched release. As on main, the
   # provider config drops the `accountIssuer` that 1.7.7+ removed and requires verified ID tokens.
-  better-auth: 1.7.13
+  # Raised from 1.7.13 to 1.7.16 on 2026-12-29 for GHSA-q747-mqgr-4gh7, where a phone number can be
+  # claimed before it is verified.
+  better-auth: 1.7.16
   # JUSTIFICATION: Fixes GHSA-jqcg-44mw-7w3h (critical, proxy-addr). Transitive via
   # packages/express and samples/express/quickstart's `express` > `proxy-addr`.
   proxy-addr: 2.0.8
